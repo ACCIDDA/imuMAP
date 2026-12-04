@@ -111,7 +111,8 @@ kernel_options <- function(
 
 #' @title Apply Distance Decay Kernel to Distance Values
 #'
-#' @description Computes raw distance decay weights according to kernel options.
+#' @description Computes raw distance decay weights according to kernel options
+#' - called by calc_allocation_weights.
 #'
 #' @param d Numeric vector or matrix of distances.
 #' @param options An `imumap_kernel_options` object.

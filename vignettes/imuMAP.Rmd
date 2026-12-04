@@ -97,8 +97,8 @@ head(nc_cbgs, n = 3)
 
 `imuMAP` enforces schema requirements on input spatial geometries and demographic tables:
 
-* Both source and sink layers must contain a unique `id` column.
-* Coordinate Reference Systems (CRS) must be valid; if source and sink CRS differ, `canonicalize_spatial()` automatically re-projects `source` to match `sink`.
+* Both source and target layers must contain a unique `id` column.
+* Coordinate Reference Systems (CRS) must be valid; if source and target CRS differ, `canonicalize_spatial()` automatically re-projects `source` to match `target`.
 * Geometries must be non-empty.
 
 To keep distances in metric units, we transform the target Census Block Groups into the North Carolina State Plane coordinate system (EPSG:32119). `canonicalize_spatial()` then reprojects the school coordinates to match that CRS automatically:
@@ -162,7 +162,7 @@ Here, we define a gravity/power decay kernel ($w_{ij} \propto d_{ij}^{-\beta}$):
 # Configure power decay kernel with beta = 2.0
 decay_kernel <- kernel_options(
   kernel = "power",
-  params = list(power = 2.0)
+  params = list(beta = 2.0)
 )
 
 # Calculate normalized allocation weights matrix W
@@ -186,8 +186,7 @@ Once the allocation weights are in place, we project coverage estimates from `im
 
 ### Scenario A: Observed School Coverage (Counts)
 
-First, we consume kindergarten reported observations from `imuGAP::observations_sim` (cohort 28):
-- add info about comparing this data example to the imuGAP output example
+We first project coverage estimates using kindergarten reported observations from `imuGAP::observations_sim` (cohort 28) as an example scenario of spatial projections performed with known data:
 
 ```{r allocate_counts}
 # Filter observations for the latest kindergarten cohort (age 5, dose 2)
@@ -213,7 +212,7 @@ head(cbg_counts)
 
 ### Scenario B: Bayesian Latent Coverage Predictions (`imuGAP::predict_sim`)
 
-Next, we project modeled latent immune coverage estimates from `imuGAP::predict_sim`. We extract the model's posterior mean coverage for kindergarteners at each school:
+Next, we project coverage using the modeled latent immune coverage estimates from `imuGAP::predict_sim`. We extract the model's posterior mean coverage for kindergarteners at each school:
 
 ```{r allocate_model_summary}
 
@@ -237,6 +236,8 @@ cbg_modeled <- allocate(
 
 head(cbg_modeled)
 ```
+
+### Comparing scenarios A and B?
 
 ### Scenario C: Propagating Full Posterior Uncertainty
 
@@ -285,6 +286,9 @@ make_breaks <- function(x, n = 8) { # can change n = number of breaks
   unique(pmin(pmax(b, 0), 1))
 }
 
+# Join allocated coverage to planar CBG polygons
+cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id") 
+
 vals <- c(cbg_map$coverage, src$school_cov)
 brks <- make_breaks(vals)
 pal  <- sf::sf.colors(length(brks) - 1)
@@ -296,9 +300,6 @@ src <- merge(spatial_data$source, school_cov, by = "id", all.x = TRUE)
 cov_clamped <- pmin(pmax(src$school_cov, min(brks)), max(brks))
 src$col <- pal[cut(cov_clamped, breaks = brks, include.lowest = TRUE)]
 src$col[is.na(src$col)] <- "white"   # schools with no observation
-
-# Join allocated coverage to planar CBG polygons
-cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id") 
 
 # Plot re-projected coverage choropleth
 plot(
@@ -372,14 +373,14 @@ plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
   brks <- make_breaks(cbg_map[[var]], n, bounds)
   plot(cbg_map[var], main = main, key.pos = 4, breaks = brks,
        pal = sf::sf.colors, reset = FALSE)
- # plot(sf::st_geometry(schools), pch = 21, bg = "white", col = "black",
-#      cex = 1.1, add = TRUE)
+plot(sf::st_geometry(schools), pch = 21, bg = "white", col = "black",
+     cex = 1.1, add = TRUE)
   invisible(brks)
 }
 
-# Coverage (a proportion)
-plot_cbg_map(cbg_map, "coverage", spatial_data$source,
-             main = "Projected Vaccine Coverage by Census Block Group")
+# # Coverage (a proportion)
+# plot_cbg_map(cbg_map, "coverage", spatial_data$source,
+#              main = "Projected Vaccine Coverage by Census Block Group")
 
 # Unvaccinated children (a count)
 plot_cbg_map(cbg_map, "unvaccinated", spatial_data$source,

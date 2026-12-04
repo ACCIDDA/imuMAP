@@ -8,7 +8,8 @@
 #' @param target_pop Optional `data.frame` or `imumap_demographics` object containing
 #'   target demographic population counts (must include `id` and `population`).
 #' @param kernel_options An `imumap_kernel_options` object, or a list of
-#'   `imumap_kernel_options` objects. Defaults to `kernel_options("gravity")`.
+#'   `imumap_kernel_options` objects (if different source ids are assigned 
+#'   different kernels). Defaults to `kernel_options("gravity")`.
 #' @param normalize Logical. If `TRUE`, normalizes weights so each source row
 #'   sums to 1. Defaults to `TRUE`.
 #' @param sparse Logical. If `TRUE`, stores weights as a sparse `dgCMatrix`.
@@ -22,7 +23,14 @@
 #' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
 #' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
 #' dmat <- calc_distance_matrix(src, tgt)
-#' w <- calc_allocation_weights(dmat)
+#' w <- calc_allocation_weights(dmat) # uses default single gravity kernel 
+#' 
+#' usage when specifying a list of kernel functions for sources
+#' w <- calc_allocation_weights(
+#' dist_matrix = dmat,
+#' kernel_options = list(
+#' "."         = kernel_options("power", list(power = 2)), # all sources
+#' "^s2$" = kernel_options("uniform")))                    # source s2
 #'
 #' @importFrom stats setNames
 #' @export
