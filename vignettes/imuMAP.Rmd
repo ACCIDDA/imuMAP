@@ -223,7 +223,7 @@ school_modeled <- pred_sum[
   .(id = loc_id, coverage = mean)
 ]
 
-# Add a column for school size
+# Add a column for sample sizes
 school_modeled <- school_modeled %>% mutate(total = school_obs$total)
 
 head(school_modeled, n = 3)
