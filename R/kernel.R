@@ -3,14 +3,24 @@
 #' @description Configures the mathematical decay function applied to spatial
 #'   distances during allocation weight calculations.
 #'
-#' @param kernel Character or function. Supported character choices include
-#'   `"gravity"`, `"exponential"`, `"power"`, `"uniform"`, `"gaussian"`, and
-#'   `"cauchy"`. Alternatively, accepts any distribution density or decay
+#' @param kernel Character or function which converts distance into weights.
+#' #' Supported kernels, with parameters (defaults in parentheses):
+#' * `"gravity"`: `beta` (2), `min_dist` (1). Weight `1 / max(d, min_dist)^beta`.
+#' * `"power"`: `power` (1), `min_dist` (1). Weight `max(d, min_dist)^(-power)`.
+#' * `"exponential"`: `decay_rate` (0.05). Weight `stats::dexp(d, rate = decay_rate)`.
+#' * `"gaussian"`: `sigma` (1000). Weight `stats::dnorm(d, 0, sigma)`.
+#' * `"cauchy"`: `scale` (1000). Weight `stats::dcauchy(d, 0, scale)`.
+#' * `"uniform"`: no parameters. Weight `1` for every eligible pair.
+#' 
+#'  Alternatively, accepts any distribution density or decay
 #'   function `f(d, ...)` (e.g. `stats::dnorm`, `stats::dexp`, or function
 #'   factories from packages such as `accessibility`).
+#'   
 #' @param params Named list of parameters for the decay kernel.
 #'
-#' @return An S3 object of class `imumap_kernel_options`.
+#' @return An S3 object of class `imumap_kernel_options`, a list with the
+#'   kernel and its complete parameter list (defaults used when parameter
+#'   values are not specified).
 #'
 #' @examples
 #' # Gravity decay with power beta = 2
@@ -61,6 +71,29 @@ kernel_options <- function(
     default_params <- list(scale = 1000.0)
   }
 
+# error if wrong or invalid parameter name entered
+  if (is.character(kernel)) {
+    # Every supplied parameter must be named
+    stop_fmt_if(
+      length(params) > 0 && (is.null(names(params)) || any(names(params) == "")),
+      ERR_UNNAMED_KERNEL_PARAM
+    )
+    
+    # ...and must belong to this kernel
+    bad <- setdiff(names(params), names(default_params))
+    stop_fmt_if(
+      length(bad) > 0,
+      ERR_INVALID_KERNEL_PARAM,
+      bad    = paste(bad, collapse = ", "),
+      kernel = kernel,
+      valid  = if (length(default_params) > 0) {
+        paste(names(default_params), collapse = ", ")
+      } else {
+        "<none>"
+      }
+    )
+  }
+  
   for (nm in names(default_params)) {
     if (!nm %in% names(params)) {
       params[[nm]] <- default_params[[nm]]
@@ -78,7 +111,8 @@ kernel_options <- function(
 
 #' @title Apply Distance Decay Kernel to Distance Values
 #'
-#' @description Computes raw distance decay weights according to kernel options.
+#' @description Computes raw distance decay weights according to kernel options
+#' - called by calc_allocation_weights.
 #'
 #' @param d Numeric vector or matrix of distances.
 #' @param options An `imumap_kernel_options` object.
