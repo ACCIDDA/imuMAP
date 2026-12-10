@@ -30,6 +30,7 @@ Imports:
 Suggests: 
     covr,
     devtools,
+    ggplot2,
     imuGAP,
     knitr,
     lintr,
@@ -38,6 +39,7 @@ Suggests:
     rmarkdown,
     roxygen2,
     roxyglobals,
+    scales,
     spelling,
     testthat (>= 3.0.0),
     withr
