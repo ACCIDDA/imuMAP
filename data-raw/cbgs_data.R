@@ -1,30 +1,64 @@
-# Script to generate package datasets: cbgs_geo, cbgs_demographics
-# Matches simulated school counties in imuGAP for 3 North Carolina counties
+# Generates package datasets `geo_cbgs_sim` and `populations_cbgs_sim`.
+#
+# Target geometries and child population counts come from the American
+# Community Survey (ACS) for three western North Carolina counties. We relabel
+# the counties with the simulated `imuGAP` county names; the source of the
+# geometry does not matter to the examples, only that it is plausible.
+#
+# Requires a Census API key (see `tidycensus::census_api_key()`).
+#
+# Run from the package root: `Rscript data-raw/cbgs_data.R`.
 
 library(tidycensus)
+library(sf)
+library(data.table)
 
-# use get_acs to get CBG polygon and demographic data
-data_acs <- get_acs(
+county_names <- c("087" = "Scruggs", "099" = "Simone", "175" = "Watson")
+
+# ACS table B01001 (sex by age): male and female counts for each age band that
+# covers children through high school, so examples can mix age groups.
+age_vars <- data.table(
+  variable = sprintf("B01001_%03d", c(3:6, 27:30)),
+  age_min = rep(c(0L, 5L, 10L, 15L), times = 2L),
+  age_max = rep(c(4L, 9L, 14L, 17L), times = 2L)
+)
+
+acs <- get_acs(
   geography = "block group",
-  # extract bg level population size for males under 5 year and females under 5 years; age groups have different variable names
-  variables = c("B01001_003", "B01001_027"), 
+  variables = age_vars$variable,
   state = "NC",
   county = c("Haywood", "Jackson", "Transylvania"),
   geometry = TRUE,
   year = 2024,
   keep_geo_vars = TRUE
-)   %>% group_by(GEOID, COUNTYFP, ALAND, AWATER) %>% summarise(pop_0to5 = sum(estimate)) %>% 
-  # rename counties based on imuGAP simulated county names
-  mutate(county = case_when(
-    COUNTYFP == "087" ~ "Scruggs",
-    COUNTYFP == "099" ~ "Simone",
-    COUNTYFP == "175" ~ "Watson"
-  ))
+)
 
-# split into spatial and demographic data frames
-cbgs_geo <-  data_acs %>% select(GEOID, county, ALAND, AWATER, geometry) %>% rename("id" = "GEOID")
-cbgs_demographics <- data_acs %>% select(GEOID, county, pop_0to5) %>% st_drop_geometry() %>% rename(c("id" = "GEOID", "population" = "pop_0to5"))
+# Spatial layer: one polygon per CBG, as an `sf` object
+geo_cbgs_sim <- acs[
+  !duplicated(acs$GEOID),
+  c("GEOID", "COUNTYFP", "ALAND", "AWATER")
+] |>
+  st_transform(4326) |>
+  st_simplify(preserveTopology = TRUE, dTolerance = 50)
+geo_cbgs_sim$county <- unname(county_names[geo_cbgs_sim$COUNTYFP])
+names(geo_cbgs_sim)[names(geo_cbgs_sim) == "GEOID"] <- "id"
+geo_cbgs_sim <- geo_cbgs_sim[order(geo_cbgs_sim$id), ]
+geo_cbgs_sim <- geo_cbgs_sim[, c("id", "county", "ALAND", "AWATER")]
+row.names(geo_cbgs_sim) <- NULL
 
-# save data
-usethis::use_data(cbgs_geo)
-usethis::use_data(cbgs_demographics)
+# Demographic table: long by CBG and age band, as a plain `data.table`
+populations_cbgs_sim <- st_drop_geometry(acs) |>
+  as.data.table() |>
+  merge(age_vars, by = "variable")
+populations_cbgs_sim <- populations_cbgs_sim[,
+  .(population = sum(estimate)),
+  by = .(id = GEOID, county = unname(county_names[COUNTYFP]), age_min, age_max)
+]
+setorder(populations_cbgs_sim, id, age_min)
+
+usethis::use_data(
+  geo_cbgs_sim,
+  populations_cbgs_sim,
+  overwrite = TRUE,
+  compress = "xz"
+)

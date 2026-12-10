@@ -1,61 +1,77 @@
-#' @title North Carolina Example School Locations
+#' @title Simulated School Locations
 #'
-#' @description Spatial point geometries representing 24 school locations across
-#'   three adjacent counties (Scruggs, Simone, Watson) in western North Carolina.
-#'   These match the simulated school locations and hierarchical grouping in the
-#'   `imuGAP` simulation dataset (`imuGAP::locations_sim`).
+#' @description Synthetic point locations for the 24 simulated schools in
+#'   `imuGAP::locations_sim`, spread across three simulated counties (Scruggs,
+#'   Simone, Watson). We place each school at a random point inside a Census
+#'   Block Group of its county, chosen in proportion to school-age population, so
+#'   the locations do not correspond to real schools.
 #'
 #' @format An `sf` data frame with 24 features and 3 fields:
 #' \describe{
-#'   \item{id}{Character string identifying the school name,
-#'     matching `imuGAP::locations_sim$loc_id`.}
-#'   \item{county}{Character string indicating county name ("Scruggs", "Simone", or "Watson").}
-#'   \item{school_type}{School institutional subtype ("Public", "Private", or "Charter").}
+#'   \item{id}{school name, matching `imuGAP::locations_sim$loc_id`.}
+#'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{school_type}{institutional type ('Public', 'Private', or 'Charter').}
 #'   \item{geometry}{`sfc_POINT` geometry in WGS 84 (EPSG:4326).}
 #' }
 #'
-#' @source Geocoded school address registries from North Carolina, anonymized
-#'   and aligned with `imuGAP`.
+#' @source Simulated; see `data-raw/geo_schools_data.R`.
 #' @examples
-#' data(nc_schools)
-#' head(nc_schools)
-"nc_schools"
+#' data(geo_schools_sim)
+#' head(geo_schools_sim)
+#' @name geo_schools_sim
+#' @docType data
+#' @keywords datasets
+NULL
 
-#' @title North Carolina Example Census Block Groups
+#' @title Simulated Census Block Group Boundaries
 #'
-#' @description Spatial polygon geometries representing 113 Census Block Groups (CBGs)
-#'   across three adjacent counties (Scruggs, Simone, Watson) in western North Carolina.
-#'   Used as target spatial units for allocating coverage from schools.
+#' @description Polygon geometries for 113 Census Block Groups (CBGs) across the
+#'   three simulated counties (Scruggs, Simone, Watson). We use these as target
+#'   spatial units when allocating coverage from schools.
 #'
 #' @format An `sf` data frame with 113 features and 4 fields:
 #' \describe{
-#'   \item{id}{Character string representing the 12-digit Census Block Group GEOID.}
-#'   \item{county}{Character string indicating county name ("Scruggs", "Simone", or "Watson").}
-#'   \item{ALAND}{Numeric land area in square meters.}
-#'   \item{AWATER}{Numeric water area in square meters.}
-#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in WGS 84 (EPSG:4326).}
+#'   \item{id}{12-digit Census Block Group GEOID.}
+#'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{ALAND}{land area in square meters.}
+#'   \item{AWATER}{water area in square meters.}
+#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in WGS 84 (EPSG:4326),
+#'     simplified to reduce size.}
 #' }
 #'
-#' @source US Census Bureau 2020 TIGER/Line Shapefiles via `tigris`.
+#' @source Geometries from US Census Bureau 2024 American Community Survey
+#'   block groups via `tidycensus`, relabeled with simulated county names; see
+#'   `data-raw/cbgs_data.R`.
 #' @examples
-#' data(nc_cbgs)
-#' head(nc_cbgs)
-"nc_cbgs"
+#' data(geo_cbgs_sim)
+#' head(geo_cbgs_sim)
+#' @name geo_cbgs_sim
+#' @docType data
+#' @keywords datasets
+NULL
 
-#' @title North Carolina Example Demographics by Census Block Group
+#' @title Simulated Child Populations by Census Block Group and Age Band
 #'
-#' @description Target population estimates per Census Block Group calibrated to the
-#'   county demographic totals in `imuGAP::locations_sim`.
+#' @description Child population counts for each Census Block Group in
+#'   [geo_cbgs_sim], split into age bands from birth through age 17 so examples
+#'   can work with mixed-age populations.
 #'
-#' @format A `data.table` and `data.frame` with 113 rows and 3 fields:
+#' @format A `data.table` with 452 rows (113 block groups by 4 age bands) and 5
+#'   fields:
 #' \describe{
-#'   \item{id}{Character string matching Census Block Group GEOID in `nc_cbgs`.}
-#'   \item{county}{Character string indicating county name ("Scruggs", "Simone", or "Watson").}
-#'   \item{population}{Numeric target population count (e.g. child cohort size).}
+#'   \item{id}{Census Block Group GEOID, matching `geo_cbgs_sim$id`.}
+#'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{age_min}{integer lower bound of the age band, in years (inclusive).}
+#'   \item{age_max}{integer upper bound of the age band, in years (inclusive).}
+#'   \item{population}{numeric population count in the age band.}
 #' }
 #'
-#' @source Calibrated from US Census Bureau 2020 ACS and `imuGAP::locations_sim`.
+#' @source US Census Bureau 2024 American Community Survey 5-year estimates,
+#'   table B01001 (sex by age), via `tidycensus`; see `data-raw/cbgs_data.R`.
 #' @examples
-#' data(nc_demographics)
-#' head(nc_demographics)
-"nc_demographics"
+#' data(populations_cbgs_sim)
+#' head(populations_cbgs_sim)
+#' @name populations_cbgs_sim
+#' @docType data
+#' @keywords datasets
+NULL

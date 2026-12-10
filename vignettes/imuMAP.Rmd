@@ -109,44 +109,29 @@ The target data should describe the target polygon geometries and population dem
 
 For US-based analysis, the `get_census` function from the tidycensus package can be used to extract American Community Survey (ACS) population data (by age-groups if required) as well as polygon geometries at the desired spatial scale (CBG, census tracts, division, etc.).
 
-We consider target data sets comprising 113 CBG polygon geometries (`cbg_geo`) and population counts of children aged 0-5 (`cbg_demographics`), matching the age range of coverage estimates we extracted from imuGAP. These data sets are derived from geospatial data for three western North Carolina counties (Haywood, Jackson, Transylvania) that inspired the `imuGAP` simulated data.
+We consider target data sets comprising 113 CBG polygon geometries (`geo_cbgs_sim`) and child population counts by age band (`populations_cbgs_sim`). We derived both from American Community Survey data for three western North Carolina counties and relabeled the counties with the simulated `imuGAP` county names. The script `data-raw/cbgs_data.R` in the package source shows the full construction; the core query looks like this:
 
-```{r get_data, eval=FALSE}
-
+```{r get_data, eval = FALSE}
 library(tidycensus)
 
-data_acs <- get_acs(
-       geography = "block group",
-       variables = c("B01001_003", "B01001_027"),
-       state = "NC",
-       county = c("Haywood", "Jackson", "Transylvania"),
-       geometry = TRUE,
-       year = 2024,
-       keep_geo_vars = TRUE
-   )   %>% group_by(GEOID, COUNTYFP, ALAND, AWATER) %>% summarise(pop_0to5 = sum(estimate)) %>% mutate(county = case_when(
-    COUNTYFP == "087" ~ "Scruggs",
-    COUNTYFP == "099" ~ "Simone",
-    COUNTYFP == "175" ~ "Watson"
-  ))
-
-# split into spatial and demographic data frames
-cbgs_geo <-  data_acs %>% select(GEOID, county, ALAND, AWATER, geometry) %>% rename("id" = "GEOID")
-cbgs_demographics <- data_acs %>% select(GEOID, county, pop_0to5) %>% st_drop_geometry() %>% rename(c("id" = "GEOID", "population" = "pop_0to5"))
-
+acs <- get_acs(
+  geography = "block group",
+  # male and female counts for ages 0-4, 5-9, 10-14, and 15-17
+  variables = sprintf("B01001_%03d", c(3:6, 27:30)),
+  state = "NC",
+  county = c("Haywood", "Jackson", "Transylvania"),
+  geometry = TRUE,
+  year = 2024
+)
 ```
 
-For this vignette, one can load these datasets directly from the package.
+For this vignette, you can load these datasets directly from the package:
 
-``` {r load_data}
+```{r load_target_data}
+data(geo_cbgs_sim)
+data(populations_cbgs_sim)
 
-data(cbgs_geo)
-data(cbgs_demographics)
-
-#data(nc_cbgs) 
-#data(nc_demographics) 
-# Inspect target Census Block Groups
-#head(nc_cbgs, n = 3)
-
+head(populations_cbgs_sim)
 ```
 
 ### Data visualization
@@ -158,16 +143,16 @@ The simulated school and county coverage data (i.e., the source data) can be vis
 library(ggplot2)
 library(scales)
 
-# Automatically unions/dissolves inner CBG borders into counties
-counties_sf <- cbgs_geo %>%
-  mutate(county_fips = substr(id, 1, 5)) %>%
-  group_by(county_fips, county) %>%
-  summarise()  %>% 
-  # join with estimated county coverage
-  left_join(county_sim, by = c("county" = "id")) # 
+# Dissolve inner CBG borders into county outlines, then add county coverage
+county_shapes <- split(sf::st_geometry(geo_cbgs_sim), geo_cbgs_sim$county)
+counties_sf <- sf::st_sf(
+  county = names(county_shapes),
+  geometry = do.call(c, lapply(county_shapes, sf::st_union))
+) |>
+  merge(county_sim, by.x = "county", by.y = "id")
 
-# Join schools_sim with geolocation data 
-schools_geom <- geo_schools_sim %>% left_join(schools_sim, by = "id")
+# Join school coverage onto the school locations
+schools_geom <- merge(geo_schools_sim, schools_sim, by = "id", all.x = TRUE)
 
 piyg <- c("#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
           "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152")
@@ -189,7 +174,7 @@ scale_cov <- scale_fill_gradientn(
 
 ggplot() +
   # CBG polygons with no borders
-  geom_sf(data = cbgs_geo, fill = NA, color = NA) +
+  geom_sf(data = geo_cbgs_sim, fill = NA, color = NA) +
   # Layer 2: County outlines with coverage
   geom_sf(data = counties_sf, aes(fill = coverage), color = "black", linewidth = 0.4, alpha = 0.90) +
   scale_cov +
@@ -199,11 +184,11 @@ ggplot() +
 
 # Map school coverage data and location within CBGs
 # ggplot() + geom_sf(data = data_cbgs) +
-#    geom_sf(data = nc_schools, aes(fill = coverage),
+#    geom_sf(data = geo_schools_sim, aes(fill = coverage),
 #           shape = 21, size = 4, color = "black", stroke = 0.8) +
 #   scale_cov +
 #     #scale_fill_viridis_c(option = "inferno", begin = 0.3, end = 0.9, direction = -1) +
-#   # stat_sf_coordinates(data = nc_schools, aes(size = coverage), color = "white", alpha = 0.5, ) +
+#   # stat_sf_coordinates(data = geo_schools_sim, aes(size = coverage), color = "white", alpha = 0.5, ) +
 #   theme_void()
 
 # inset 
@@ -223,7 +208,7 @@ To keep distances in metric units, we transform the target Census Block Groups i
 
 ```{r canonicalize}
 # Transform target units to a metric projected CRS (EPSG:32119, NAD83 / NC State Plane)
-cbgs_planar <- sf::st_transform(cbgs_geo, 32119)
+cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
 
 # Canonicalize spatial objects: verifies schemas and harmonizes CRS
 # canonicalize_spatial() automatically re-projects source to match sink CRS
@@ -233,7 +218,10 @@ spatial_data <- canonicalize_spatial(
 )
 
 # Canonicalize demographic population data
-demographics <- canonicalize_demographics(cbgs_demographics)
+# Use the age band that contains kindergartners (ages 5 to 9)
+demographics <- canonicalize_demographics(
+  populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population)]
+)
 ```
 
 ---
@@ -342,7 +330,7 @@ school_modeled <- pred_sum[
 ]
 
 # Add a column for sample sizes
-school_modeled <- school_modeled %>% mutate(total = school_obs$total)
+school_modeled[, total := school_obs$total]
 
 head(school_modeled, n = 3)
 
@@ -415,13 +403,6 @@ scale_cov <- scale_fill_gradientn(
   guide   = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
 
-# Map of counties 
-counties_sf <- cbg_map %>%
-  mutate(county_fips = substr(id, 1, 5)) %>%
-  group_by(county_fips, county) %>%
-  summarise() %>% # Automatically unions/dissolves inner CBG borders into counties
-  left_join(county_sim, by = c("county" = "id"))
-
 # 2. Plot CBGs without borders, then overlay county borders w/ county and school coverage
 ggplot() +
   # Layer 1: CBG fill data with no borders
@@ -444,7 +425,7 @@ ggplot() +
   theme_void()
 # ggplot() + geom_sf(data = counties_data, aes(fill = coverage), alpha = 0.90) + 
 #     scale_fill_viridis_c(option = "plasma", begin = 0.3, end = 0.9, direction = -1) +
-#   geom_sf(data = nc_schools, aes(fill = coverage),
+#   geom_sf(data = geo_schools_sim, aes(fill = coverage),
 #           shape = 21, size = 4, color = "black", stroke = 0.8) +
 #   theme_void()
 
@@ -510,7 +491,7 @@ The resulting map reveals spatial variation in immunity across residential areas
 
 This workflow shows how `imuMAP`:
 
-1. **Ingests and canonicalizes** spatial layers (`geo_schools_sim`, `cbgs_geo`) and demographic distributions (`cbgs_demographics`).
+1. **Ingests and canonicalizes** spatial layers (`geo_schools_sim`, `geo_cbgs_sim`) and demographic distributions (`populations_cbgs_sim`).
 2. **Builds reusable distance and eligibility matrices** that account for school district boundaries and catchment areas.
 3. **Applies distance-decay kernels** with population weighting to construct normalized spatial allocation matrices.
 4. **Distributes `imuGAP` coverage estimates and posterior uncertainty** from point-level reporting facilities into continuous Census Block Group geographies.
