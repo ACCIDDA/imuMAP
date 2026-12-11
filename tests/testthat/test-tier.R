@@ -1,6 +1,12 @@
 test_that("allocation_tier constructor validates arguments correctly", {
-  expect_error(allocation_tier(), "allocation tier must have a non-empty 'name'")
-  expect_error(allocation_tier(""), "allocation tier must have a non-empty 'name'")
+  expect_error(
+    allocation_tier(),
+    "allocation tier must have a non-empty 'name'"
+  )
+  expect_error(
+    allocation_tier(""),
+    "allocation tier must have a non-empty 'name'"
+  )
 
   tr <- allocation_tier(
     "pub",

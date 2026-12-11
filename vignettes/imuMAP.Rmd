@@ -62,13 +62,21 @@ if (file.exists(diag_file)) {
 
 ## 1. Loading Packages and Input Data
 
-We begin by loading `imuMAP`, `imuGAP`, `sf`, and `data.table`:
+We begin by loading `imuMAP`, `sf`, and `data.table`. The coverage estimates in later sections come from example outputs in `imuGAP`; we check which of them your installed `imuGAP` provides, and skip the sections that need missing ones:
 
 ```{r setup}
 library(imuMAP)
-library(imuGAP)
 library(sf)
 library(data.table)
+
+# imuGAP example outputs used below; sections needing a missing one are skipped
+imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
+  data(package = "imuGAP")$results[, "Item"]
+} else {
+  character()
+}
+has_observations <- "observations_sim" %in% imugap_data
+has_predictions <- has_observations && "predict_sim" %in% imugap_data
 ```
 
 ### Geospatial Layers in `imuMAP`
@@ -143,7 +151,7 @@ rule_priv <- eligibility_rule(
 # Compute pairwise distance matrix applying both eligibility rules
 dist_mat <- calc_distance_matrix(
   source      = spatial_data$source,
-  target        = spatial_data$target, # sink = spatial_data$sink
+  target        = spatial_data$target, # the sink
   eligibility = eligibility_rules(rule_pub, rule_priv)
 )
 
@@ -159,10 +167,10 @@ We model the probability that a child in a Census Block Group attends a given sc
 Here, we define a gravity/power decay kernel ($w_{ij} \propto d_{ij}^{-\beta}$):
 
 ```{r allocation_weights}
-# Configure power decay kernel with beta = 2.0
+# Configure power decay kernel with exponent 2
 decay_kernel <- kernel_options(
   kernel = "power",
-  params = list(beta = 2.0)
+  params = list(power = 2.0)
 )
 
 # Calculate normalized allocation weights matrix W
@@ -188,7 +196,7 @@ Once the allocation weights are in place, we project coverage estimates from `im
 
 We first project coverage estimates using kindergarten reported observations from `imuGAP::observations_sim` (cohort 28) as an example scenario of spatial projections performed with known data:
 
-```{r allocate_counts}
+```{r allocate_counts, eval = has_observations}
 # Filter observations for the latest kindergarten cohort (age 5, dose 2)
 obs_latest <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5
@@ -214,8 +222,14 @@ head(cbg_counts)
 
 Next, we project coverage using the modeled latent immune coverage estimates from `imuGAP::predict_sim`. We extract the model's posterior mean coverage for kindergarteners at each school:
 
-```{r allocate_model_summary}
+```{r imugap_predictions_missing, echo = FALSE, results = "asis", eval = !has_predictions}
+cat(
+  "> **Note:** the installed `imuGAP` does not provide `predict_sim`,",
+  "so this vignette skips the sections that use modeled coverage.\n"
+)
+```
 
+```{r allocate_model_summary, eval = has_predictions}
 pred_sum <- summary(imuGAP::predict_sim)
 
 school_modeled <- pred_sum[
@@ -223,8 +237,8 @@ school_modeled <- pred_sum[
   .(id = loc_id, coverage = mean)
 ]
 
-# Add a column for sample sizes
-school_modeled <- school_modeled %>% mutate(total = school_obs$total)
+# Add sample sizes from the observed counts
+school_modeled <- merge(school_modeled, school_obs[, .(id, total)], by = "id")
 
 head(school_modeled, n = 3)
 
@@ -243,7 +257,7 @@ head(cbg_modeled)
 
 `allocate()` also propagates the full posterior distribution. If the input includes a posterior draws column (`draws_col`), we can project the entire distribution through the allocation weights matrix:
 
-```{r allocate_posterior_draws}
+```{r allocate_posterior_draws, eval = has_predictions}
 # Extract all MCMC draws from imuGAP prediction output
 draws_dt <- as.data.table(as.data.frame(imuGAP::predict_sim))[
   loc_id %in% nc_schools$id & age == 5 & dose == 2
@@ -276,7 +290,7 @@ head(cbg_post_summary)
 
 We merge the re-projected coverage estimates back onto the target Census Block Group polygons so we can visualize the continuous spatial distribution of vaccine coverage:
 
-```{r map_coverage, fig.cap = "Re-projected Kindergarten MMR2 Vaccine Coverage across Census Block Groups, with source school locations overlaid."}
+```{r map_coverage, eval = has_predictions, fig.cap = "Re-projected Kindergarten MMR2 Vaccine Coverage across Census Block Groups, with source school locations overlaid."}
 
 # Breaks that cover all coverage values
 make_breaks <- function(x, n = 8) { # can change n = number of breaks
@@ -287,16 +301,16 @@ make_breaks <- function(x, n = 8) { # can change n = number of breaks
 }
 
 # Join allocated coverage to planar CBG polygons
-cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id") 
+cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id")
+
+school_cov <- school_modeled[, .(id, school_cov = coverage)]
+src <- merge(spatial_data$source, school_cov, by = "id", all.x = TRUE)
 
 vals <- c(cbg_map$coverage, src$school_cov)
 brks <- make_breaks(vals)
 pal  <- sf::sf.colors(length(brks) - 1)
 
-school_cov <- school_modeled[, .(id, school_cov = coverage)]
-src <- merge(spatial_data$source, school_cov, by = "id", all.x = TRUE)
-
-# Map coverage to colors 
+# Map coverage to colors
 cov_clamped <- pmin(pmax(src$school_cov, min(brks)), max(brks))
 src$col <- pal[cut(cov_clamped, breaks = brks, include.lowest = TRUE)]
 src$col[is.na(src$col)] <- "white"   # schools with no observation
@@ -306,7 +320,7 @@ plot(
   cbg_map["coverage"],
   main = "Projected Vaccine Coverage by Census Block Group",
   key.pos = 4,
-  breaks = brks, # seq(0.80, 0.96, by = 0.02),
+  breaks = brks,
   pal = sf::sf.colors,
   reset = FALSE
 )
@@ -346,7 +360,7 @@ plot(
 
 ```
 
-```{r map_coverage, fig.cap = "Re-projected Kindergarten MMR2 Vaccine Coverage across Census Block Groups, with source school locations overlaid."}
+```{r map_unvaccinated, eval = has_predictions, fig.cap = "Projected unvaccinated kindergartners by Census Block Group, with source school locations overlaid."}
 # Make plots of number of unvaccinated kids
 
 # 1. Counts of children per CBG from projected coverage and known population
@@ -373,8 +387,8 @@ plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
   brks <- make_breaks(cbg_map[[var]], n, bounds)
   plot(cbg_map[var], main = main, key.pos = 4, breaks = brks,
        pal = sf::sf.colors, reset = FALSE)
-plot(sf::st_geometry(schools), pch = 21, bg = "white", col = "black",
-     cex = 1.1, add = TRUE)
+  plot(sf::st_geometry(schools), pch = 21, bg = "white", col = "black",
+       cex = 1.1, add = TRUE)
   invisible(brks)
 }
 
@@ -392,7 +406,7 @@ plot_cbg_map(cbg_map, "unvaccinated", spatial_data$source,
 
 We can also compare the empirical distribution of coverage across Census Block Groups with the distribution at the originating school facilities:
 
-```{r distribution_comparison}
+```{r distribution_comparison, eval = has_predictions}
 # Summary statistics
 summary(school_modeled$coverage)
 summary(cbg_modeled$coverage)

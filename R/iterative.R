@@ -21,7 +21,7 @@
 #' @return An S3 object of class `c("imumap_iterative_weights", "imumap_weights")`
 #'   containing:
 #'   \describe{
-#'     \item{weights}{Composite $M \times N$ allocation weights matrix (rows sum to 1.0).}
+#'     \item{weights}{Composite \eqn{M \times N} allocation weights matrix (rows sum to 1.0).}
 #'     \item{source_ids}{Character vector of source identifiers.}
 #'     \item{target_ids}{Character vector of target identifiers.}
 #'     \item{residual_capacity}{Named numeric vector of final unallocated target population.}
@@ -72,12 +72,36 @@ calc_iterative_weights <- function(
   if (is.numeric(source_pop) && !is.null(names(source_pop))) {
     src_pop_vec <- source_pop[src_ids]
   } else {
-    stop_fmt_if(!is.data.frame(source_pop), ERR_MISSING_COLUMN, col = "data.frame", name = "source_pop")
+    stop_fmt_if(
+      !is.data.frame(source_pop),
+      ERR_MISSING_COLUMN,
+      col = "data.frame",
+      name = "source_pop"
+    )
     sp_dt <- data.table::as.data.table(source_pop)
-    stop_fmt_if(!"id" %in% names(sp_dt), ERR_MISSING_COLUMN, col = "id", name = "source_pop")
-    pop_col <- if ("population" %in% names(sp_dt)) "population" else if ("total" %in% names(sp_dt)) "total" else NULL
-    stop_fmt_if(is.null(pop_col), ERR_MISSING_COLUMN, col = "population or total", name = "source_pop")
-    src_pop_vec <- setNames(as.numeric(sp_dt[[pop_col]]), as.character(sp_dt$id))[src_ids]
+    stop_fmt_if(
+      !"id" %in% names(sp_dt),
+      ERR_MISSING_COLUMN,
+      col = "id",
+      name = "source_pop"
+    )
+    pop_col <- if ("population" %in% names(sp_dt)) {
+      "population"
+    } else if ("total" %in% names(sp_dt)) {
+      "total"
+    } else {
+      NULL
+    }
+    stop_fmt_if(
+      is.null(pop_col),
+      ERR_MISSING_COLUMN,
+      col = "population or total",
+      name = "source_pop"
+    )
+    src_pop_vec <- setNames(
+      as.numeric(sp_dt[[pop_col]]),
+      as.character(sp_dt$id)
+    )[src_ids]
   }
   src_pop_vec[is.na(src_pop_vec)] <- 0
 
@@ -100,7 +124,12 @@ calc_iterative_weights <- function(
   tier_indices <- validate_tiers(tiers, src_meta)
 
   # Initialize composite weights matrix and residual capacity
-  W_composite <- matrix(0, nrow = n_src, ncol = n_tgt, dimnames = list(src_ids, tgt_ids))
+  w_composite <- matrix(
+    0,
+    nrow = n_src,
+    ncol = n_tgt,
+    dimnames = list(src_ids, tgt_ids)
+  )
   current_target_capacity <- tgt_pop_vec
   tier_results <- vector("list", length(tiers))
   names(tier_results) <- names(tier_indices)
@@ -135,13 +164,15 @@ calc_iterative_weights <- function(
     }
 
     flow_tier <- tier_alloc$flow
-    W_tier <- tier_alloc$weights
+    w_tier <- tier_alloc$weights
 
     # Total allocated to each target in this tier
     tgt_allocated <- colSums(flow_tier)
 
     # Check for oversubscription where demand exceeds available capacity
-    oversub_idx <- which(tgt_allocated > current_target_capacity & current_target_capacity > 0)
+    oversub_idx <- which(
+      tgt_allocated > current_target_capacity & current_target_capacity > 0
+    )
     if (length(oversub_idx) > 0) {
       oversub_records[[tr_name]] <- data.table::data.table(
         tier = tr_name,
@@ -158,7 +189,8 @@ calc_iterative_weights <- function(
           count = length(oversub_idx)
         )
       } else if (identical(oversubscription, "proportional")) {
-        scale_fac <- current_target_capacity[oversub_idx] / tgt_allocated[oversub_idx]
+        scale_fac <- current_target_capacity[oversub_idx] /
+          tgt_allocated[oversub_idx]
         flow_tier[, oversub_idx] <- sweep(
           flow_tier[, oversub_idx, drop = FALSE],
           2,
@@ -167,7 +199,7 @@ calc_iterative_weights <- function(
         )
         row_s <- rowSums(flow_tier)
         row_s[row_s == 0] <- 1
-        W_tier <- flow_tier / row_s
+        w_tier <- flow_tier / row_s
         tgt_allocated <- colSums(flow_tier)
       }
     }
@@ -179,10 +211,10 @@ calc_iterative_weights <- function(
     )
 
     # Place tier weights into composite matrix
-    W_composite[idx, ] <- W_tier
+    w_composite[idx, ] <- w_tier
 
     tier_results[[tr_name]] <- list(
-      weights = W_tier,
+      weights = w_tier,
       flow = flow_tier,
       allocated_to_targets = tgt_allocated,
       source_pop = sub_src_pop
@@ -190,9 +222,9 @@ calc_iterative_weights <- function(
   }
 
   if (isTRUE(sparse)) {
-    W_out <- Matrix::Matrix(W_composite, sparse = TRUE)
+    w_out <- Matrix::Matrix(w_composite, sparse = TRUE)
   } else {
-    W_out <- W_composite
+    w_out <- w_composite
   }
 
   diag_dt <- data.table::data.table(
@@ -204,7 +236,7 @@ calc_iterative_weights <- function(
 
   structure(
     list(
-      weights = W_out,
+      weights = w_out,
       source_ids = src_ids,
       target_ids = tgt_ids,
       normalized = TRUE,
@@ -212,7 +244,11 @@ calc_iterative_weights <- function(
       tier_results = tier_results,
       residual_capacity = current_target_capacity,
       diagnostics = diag_dt,
-      oversubscription = if (length(oversub_records) > 0) data.table::rbindlist(oversub_records) else NULL
+      oversubscription = if (length(oversub_records) > 0) {
+        data.table::rbindlist(oversub_records)
+      } else {
+        NULL
+      }
     ),
     class = c("imumap_iterative_weights", "imumap_weights")
   )
@@ -231,7 +267,12 @@ calc_iterative_weights <- function(
 #' @return List containing `$weights` and `$flow`.
 #' @keywords internal
 #' @noRd
-solve_gravity_tier <- function(sub_dist, source_pop, target_capacity, kernel_options) {
+solve_gravity_tier <- function(
+  sub_dist,
+  source_pop,
+  target_capacity,
+  kernel_options
+) {
   raw_w <- apply_kernel(sub_dist, kernel_options)
   # Weight by available residual capacity
   eff_cap <- pmax(target_capacity, 0)
@@ -239,10 +280,10 @@ solve_gravity_tier <- function(sub_dist, source_pop, target_capacity, kernel_opt
 
   row_s <- rowSums(weighted_w)
   row_s[row_s == 0] <- 1
-  W <- weighted_w / row_s
-  flow <- sweep(W, 1, source_pop, "*")
+  w_mat <- weighted_w / row_s
+  flow <- sweep(w_mat, 1, source_pop, "*")
 
-  list(weights = W, flow = flow)
+  list(weights = w_mat, flow = flow)
 }
 
 #' @title Solve Single Tier Allocation via Optimal Transport
@@ -273,9 +314,9 @@ solve_transport_tier <- function(sub_dist, source_pop, target_capacity) {
 
   # Check trivial cases
   if (tot_supply == 0 || tot_cap == 0) {
-    W <- matrix(1 / n_t, nrow = n_s, ncol = n_t)
+    w_mat <- matrix(1 / n_t, nrow = n_s, ncol = n_t)
     flow <- matrix(0, nrow = n_s, ncol = n_t)
-    return(list(weights = W, flow = flow))
+    return(list(weights = w_mat, flow = flow))
   }
 
   cost_mat <- sub_dist
@@ -331,9 +372,9 @@ solve_transport_tier <- function(sub_dist, source_pop, target_capacity) {
 
   row_s <- rowSums(flow)
   row_s[row_s == 0] <- 1
-  W <- flow / row_s
+  w_mat <- flow / row_s
 
-  list(weights = W, flow = flow)
+  list(weights = w_mat, flow = flow)
 }
 
 #' @title Print Iterative Allocation Weights Summary
@@ -348,11 +389,21 @@ solve_transport_tier <- function(sub_dist, source_pop, target_capacity) {
 print.imumap_iterative_weights <- function(x, ...) {
   cat(
     "<imumap_iterative_weights>\n",
-    "Sources:             ", length(x$source_ids), "\n",
-    "Targets:             ", length(x$target_ids), "\n",
-    "Tiers:               ", paste(names(x$tier_results), collapse = " -> "), "\n",
-    "Residual capacity:   ", sum(x$residual_capacity), "\n",
-    "Format:              ", class(x$weights)[1], "\n",
+    "Sources:             ",
+    length(x$source_ids),
+    "\n",
+    "Targets:             ",
+    length(x$target_ids),
+    "\n",
+    "Tiers:               ",
+    paste(names(x$tier_results), collapse = " -> "),
+    "\n",
+    "Residual capacity:   ",
+    sum(x$residual_capacity),
+    "\n",
+    "Format:              ",
+    class(x$weights)[1],
+    "\n",
     sep = ""
   )
   invisible(x)
@@ -402,6 +453,7 @@ summary.imumap_iterative_weights <- function(object, ...) {
 #'
 #' @return The object `x`, invisibly.
 #' @export
+# nolint next: object_length_linter. S3 method name is fixed by the class.
 print.summary_imumap_iterative_weights <- function(x, ...) {
   cat("=== imuMAP Multi-Tier Allocation Summary ===\n\n")
   cat("Tier Breakdown:\n")
@@ -411,8 +463,12 @@ print.summary_imumap_iterative_weights <- function(x, ...) {
   cat("  Allocated Total:   ", x$initial_capacity - x$residual_capacity, "\n")
   cat("  Residual Capacity: ", x$residual_capacity, "\n")
   if (!is.null(x$oversubscription) && nrow(x$oversubscription) > 0) {
-    cat("\nOversubscription Alerts (", nrow(x$oversubscription), " incidents):\n")
-    print(head(x$oversubscription, 5))
+    cat(
+      "\nOversubscription Alerts (",
+      nrow(x$oversubscription),
+      " incidents):\n"
+    )
+    print(utils::head(x$oversubscription, 5))
   }
   invisible(x)
 }

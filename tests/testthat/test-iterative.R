@@ -29,11 +29,22 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
   tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
 
   # Tier 1: Public school restricted to district d1 (only c1)
-  r_pub <- eligibility_rule(source_filter = list(school_type = "Public"), match_cols = "district")
+  r_pub <- eligibility_rule(
+    source_filter = list(school_type = "Public"),
+    match_cols = "district"
+  )
   dmat_elig <- calc_distance_matrix(src, tgt, eligibility = r_pub)
 
-  t1 <- allocation_tier("public", source_filter = list(school_type = "Public"), kernel_options = kernel_options("uniform"))
-  t2 <- allocation_tier("private", source_filter = list(school_type = "Private"), kernel_options = kernel_options("uniform"))
+  t1 <- allocation_tier(
+    "public",
+    source_filter = list(school_type = "Public"),
+    kernel_options = kernel_options("uniform")
+  )
+  t2 <- allocation_tier(
+    "private",
+    source_filter = list(school_type = "Private"),
+    kernel_options = kernel_options("uniform")
+  )
 
   res <- calc_iterative_weights(
     dist_matrix = dmat_elig,
@@ -60,9 +71,8 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
   expect_equal(as.numeric(res$weights["priv_1", "c1"]), 20 / 120)
   expect_equal(as.numeric(res$weights["priv_1", "c2"]), 100 / 120)
 
-  # Final residual capacity:
-  # c1: 20 - (60 * 1/6) = 10
-  # c2: 100 - (60 * 5/6) = 50
+  # Final residual capacity: c1 keeps 20 less 60 x 1/6, leaving 10;
+  # c2 keeps 100 less 60 x 5/6, leaving 50.
   expect_equal(unname(res$residual_capacity["c1"]), 10)
   expect_equal(unname(res$residual_capacity["c2"]), 50)
 })
@@ -95,8 +105,16 @@ test_that("calc_iterative_weights supports optimal transport solver", {
   src_pop <- data.frame(id = c("s1", "s2"), population = c(50, 40))
   tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
 
-  t1 <- allocation_tier("pub", source_filter = list(type = "pub"), method = "transport")
-  t2 <- allocation_tier("priv", source_filter = list(type = "priv"), method = "transport")
+  t1 <- allocation_tier(
+    "pub",
+    source_filter = list(type = "pub"),
+    method = "transport"
+  )
+  t2 <- allocation_tier(
+    "priv",
+    source_filter = list(type = "priv"),
+    method = "transport"
+  )
 
   res <- calc_iterative_weights(
     dist_matrix = dmat,
@@ -115,9 +133,17 @@ test_that("calc_iterative_weights supports optimal transport solver", {
 })
 
 test_that("calc_iterative_weights works with downstream allocate()", {
-  pts_src <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(0, 0)), crs = 3857)
+  pts_src <- sf::st_sfc(
+    sf::st_point(c(0, 0)),
+    sf::st_point(c(0, 0)),
+    crs = 3857
+  )
   src <- sf::st_sf(id = c("s1", "s2"), type = c("a", "b"), geometry = pts_src)
-  pts_tgt <- sf::st_sfc(sf::st_point(c(0, 1)), sf::st_point(c(0, 2)), crs = 3857)
+  pts_tgt <- sf::st_sfc(
+    sf::st_point(c(0, 1)),
+    sf::st_point(c(0, 2)),
+    crs = 3857
+  )
   tgt <- sf::st_sf(id = c("c1", "c2"), geometry = pts_tgt)
 
   dmat <- calc_distance_matrix(src, tgt)
@@ -127,7 +153,13 @@ test_that("calc_iterative_weights works with downstream allocate()", {
   t1 <- allocation_tier("t1", source_filter = list(type = "a"))
   t2 <- allocation_tier("t2", source_filter = list(type = "b"))
 
-  w <- calc_iterative_weights(dmat, src_pop, tgt_pop, list(t1, t2), source_data = src)
+  w <- calc_iterative_weights(
+    dmat,
+    src_pop,
+    tgt_pop,
+    list(t1, t2),
+    source_data = src
+  )
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
@@ -151,7 +183,13 @@ test_that("print and summary methods for iterative weights produce formatted out
   tgt_pop <- data.frame(id = "c1", population = 100)
 
   t1 <- allocation_tier("tier_one", source_filter = list(type = "a"))
-  w <- calc_iterative_weights(dmat, src_pop, tgt_pop, list(t1), source_data = src)
+  w <- calc_iterative_weights(
+    dmat,
+    src_pop,
+    tgt_pop,
+    list(t1),
+    source_data = src
+  )
 
   out_print <- capture.output(print(w))
   expect_true(any(grepl("<imumap_iterative_weights>", out_print)))
