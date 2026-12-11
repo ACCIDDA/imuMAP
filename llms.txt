@@ -97,18 +97,18 @@ MIT. See [LICENSE](https://accidda.github.io/imuMAP/LICENSE.md).
   : Define Spatial Eligibility Rule
 - [`eligibility_rules()`](https://accidda.github.io/imuMAP/reference/eligibility_rules.md)
   : Bundle Multiple Eligibility Rules
+- [`geo_cbgs_sim`](https://accidda.github.io/imuMAP/reference/geo_cbgs_sim.md)
+  : Simulated Census Block Group Boundaries
+- [`geo_schools_sim`](https://accidda.github.io/imuMAP/reference/geo_schools_sim.md)
+  : Simulated School Locations
 - [`imumap_options()`](https://accidda.github.io/imuMAP/reference/imumap_options.md)
   : Configure imuMAP Execution Options
 - [`install_cli()`](https://accidda.github.io/imuMAP/reference/install_cli.md)
   : Install imuGAP CLI to PATH
 - [`kernel_options()`](https://accidda.github.io/imuMAP/reference/kernel_options.md)
   : Create Distance Decay Kernel Options
-- [`nc_cbgs`](https://accidda.github.io/imuMAP/reference/nc_cbgs.md) :
-  North Carolina Example Census Block Groups
-- [`nc_demographics`](https://accidda.github.io/imuMAP/reference/nc_demographics.md)
-  : North Carolina Example Demographics by Census Block Group
-- [`nc_schools`](https://accidda.github.io/imuMAP/reference/nc_schools.md)
-  : North Carolina Example School Locations
+- [`populations_cbgs_sim`](https://accidda.github.io/imuMAP/reference/populations_cbgs_sim.md)
+  : Simulated Child Populations by Census Block Group and Age Band
 - [`print(`*`<imumap_allocation_tier>`*`)`](https://accidda.github.io/imuMAP/reference/print.imumap_allocation_tier.md)
   : Print Allocation Tier Summary
 - [`print(`*`<imumap_dist_matrix>`*`)`](https://accidda.github.io/imuMAP/reference/print.imumap_dist_matrix.md)
