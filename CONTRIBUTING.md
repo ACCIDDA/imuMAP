@@ -1,8 +1,21 @@
 # Contributing to imuMAP
 
 Thank you for your interest in contributing to `imuMAP`! This guide
-explains how to contribute to the package and how to keep the project
-documentation clear, consistent, and approachable.
+explains how to develop, test, and propose changes to the package, and
+how to keep code and documentation clear and consistent. For a condensed
+rule list (also used by AI coding agents), see
+[AGENTS.md](https://accidda.github.io/imuMAP/AGENTS.md). We keep these
+conventions aligned with the sibling package
+[`imuGAP`](https://github.com/ACCIDDA/imuGAP).
+
+------------------------------------------------------------------------
+
+## Code of Conduct
+
+We expect all contributors to be respectful and professional in every
+interaction: issues, pull requests, code reviews, and discussions.
+Constructive feedback is welcome; personal attacks and dismissive
+language are not.
 
 ------------------------------------------------------------------------
 
@@ -16,175 +29,319 @@ organizations and scales.
 - **Relation to `imuGAP`**: `imuGAP` holds the statistical model
   definitions (Stan) and Bayesian parameter estimation. `imuMAP` should
   support consuming `imuGAP` predict outputs (after mild
-  transformation), but should not be tightly coupled (i.e. support the
-  *inputs* rather than the specific process that generated them).
+  transformation), but should not be tightly coupled: support the
+  *inputs* rather than the specific process that generated them.
   `imuMAP` concerns downstream mapping, spatial aggregation,
-  re-projecting estimates onto alternative administrative/geographic
+  re-projecting estimates onto alternative administrative or geographic
   scales, and cartographic visualization.
 
 ------------------------------------------------------------------------
 
-## Coding Standards & Tooling
+## Reporting Bugs and Feature Requests
 
-We adhere to modern R package conventions and use automated tooling for
-code formatting and quality checks:
-
-### 1. Code Formatting with `air`
-
-- All R code must be formatted using
-  [`air`](https://github.com/posit-dev/air).
-
-- Format your code locally before committing:
-
-  ``` sh
-  just format
-  ```
-
-### 2. Static Analysis with `lintr`
-
-- We use `lintr` to ensure style consistency (line length $`\le 100`$,
-  snake_case naming, implicit return style).
-
-- Check your code locally:
-
-  ``` sh
-  just lint
-  ```
-
-### 3. Documentation with `roxygen2`
-
-- All public and internal functions must be thoroughly documented using
-  `roxygen2` with Markdown support enabled
-  (`Roxygen: list(markdown = TRUE, ...)`).
-
-- Always use explicit `@title` and `@description` tags in roxygen
-  documentation blocks.
-
-- Unexported internal functions should be marked with
-  `@keywords internal` and `@noRd` to keep code documented in source
-  without generating unused `.Rd` files.
-
-- `man/*.Rd` and `NAMESPACE` are generated from roxygen comments:
-
-  ``` sh
-  just docs
-  ```
-
-### 4. Voice and Clarity in Documentation and Vignettes
-
-- Write user-facing prose in active voice with an explicit actor.
-- Start with the person, package, or function doing the work: “We
-  designed `imuMAP` to re-project coverage estimates” or “This workflow
-  allocates school-level coverage to Census Block Groups.”
-- Where possible, avoid pronouns in explanatory prose. Use a noun
-  instead: for example, “the tool provides” instead of “it provides”.
-  However, “we” for authorial voice and “you” for the reader are
-  preferred.
-- Prefer concrete, direct verbs over passive phrasing or abstract
-  placeholders. Avoid heavy nominalizations, redundant `to be`
-  constructions, and jargon that readers need to decode before they
-  reach the point.
-- Keep the narrative conversational but formal. Explain the problem,
-  then show how the code solves it in plain English.
-- Use consistent terminology across documentation and vignettes so
-  readers can follow the same concept from the intro to the examples.
+- **Bugs**: Use the [bug report
+  template](https://github.com/ACCIDDA/imuMAP/issues/new?template=bug_report.yml).
+  Include a minimal reproducible example (reprex), session info, and
+  operating system.
+- **Features**: Use the [feature request
+  template](https://github.com/ACCIDDA/imuMAP/issues/new?template=feature_request.yml).
+  Explain the use case and how it connects to the `imuMAP` workflow
+  (canonicalize, distances and eligibility, weights, allocation,
+  mapping).
 
 ------------------------------------------------------------------------
 
-## Unit Testing & Test-Driven Development
+## Development Workflow & `just` Recipes
 
-We use `testthat` (edition 3) for unit and integration testing.
+We use [`just`](https://github.com/casey/just) to automate development
+tasks. The `justfile` is the **single authoritative reference** for
+build, documentation, verification, and diagram actions, both locally
+and in GitHub Actions CI.
 
-### 1. Running Tests
+| Recipe | Description |
+|----|----|
+| `just` | Standard validation pipeline: format, lint, docs, test |
+| `just clean` | Remove build, check, and rendered diagram artifacts |
+| `just format` | Format R code with `air` |
+| `just lint` | Check formatting (`air format . --check`) and lint ([`lintr::lint_package()`](https://lintr.r-lib.org/reference/lint.html)) |
+| `just docs` | Compile diagrams and regenerate roxygen documentation (`man/`, `NAMESPACE`, `R/globals.R`) |
+| `just diagrams` | Compile Mermaid source diagrams (`.mmd` to `.svg` / `.pdf`) |
+| `just install` | Install the package into the local R library |
+| `just test` | Run the `testthat` suite |
+| `just test-fast [filter]` | Run tests, stopping on first failure (optionally filtered) |
+| `just coverage` | Measure test coverage with `covr` |
+| `just spell` | Check spelling across docs and vignettes with `spelling` |
+| `just render` | Render all vignettes to HTML and PDF |
+| `just site` / `just site-quick` | Fast `pkgdown` build (no reinstall) |
+| `just site-full` | Full `pkgdown` build with package reinstall (needed after data changes) |
+| `just site-preview [item] [port]` | Preview the `pkgdown` site on localhost |
+| `just build` | Build the package `.tar.gz` |
+| `just check` | Check the package archive |
+| `just check-cran` | Check the package archive with `--as-cran` |
 
-- Run full test suite:
+------------------------------------------------------------------------
 
-  ``` sh
-  just test
-  ```
+## Code Coverage and Spell Checking
 
-- Run test suite stopping on first failure:
+- Run `just coverage` to measure coverage. CI
+  (`.github/workflows/test-coverage.yaml`) uploads reports to Codecov on
+  every pull request. Aim for high coverage (over 90%, targeting 100%)
+  of manually authored files in `R/`. `.covrignore` excludes generated
+  files (`R/globals.R`) and standalone scripts.
+- Run `just spell` to check `.Rd` documentation, vignettes, and
+  `README.md`. Keep legitimate technical terms in `inst/WORDLIST`;
+  update it with `Rscript -e "spelling::update_wordlist()"`.
 
-  ``` sh
-  just test-fast
-  ```
+------------------------------------------------------------------------
 
-- Check test coverage:
+## Code Style, Linting, and Documentation
 
-  ``` sh
-  just coverage
-  ```
+### 1. Formatting & Linting
 
-### 2. Error Messages, Signaling Standards, and Unit Testing
+- Format R code with [`air`](https://github.com/posit-dev/air)
+  (`just format`) and lint with `lintr` (`just lint`, rules in
+  `.lintr`): line length of at most 100, snake_case naming, and implicit
+  returns. `inst/scripts/`, `inst/analysis/`, and `data-raw/` are
+  excluded from linting.
+- Use the base R pipe (`|>`) rather than `%>%`, and prefer `data.table`
+  and `sf` over `dplyr`.
 
-All user-facing validation errors and warnings should follow these
-standards:
+### 2. Tracked vs. Untracked Artifacts
 
-#### Centralized Named Template Constants
+- **Untracked, generated**: `R/globals.R` and `man/*.Rd` (from
+  `roxygen2` and `roxyglobals`, via `just docs`); diagram images in
+  `vignettes/figures/` (via `just diagrams`); build outputs (`*.tar.gz`,
+  `*.Rcheck/`, `docs/`).
+- **Tracked**: `NAMESPACE`, Mermaid sources (`vignettes/figures/*.mmd`),
+  package data (`data/*.rda`) and the `data-raw/` scripts that generate
+  it.
 
-- Define error and warning message format strings as constants at the
-  top of each R file prefixed with `ERR_` or `MSG_`:
+### 3. Roxygen Documentation Conventions
 
-- Use named `{var}` placeholders rather than cryptic format specifiers:
+- **Explicit `@title` and `@description`**: Always provide both tags
+  rather than relying on inference from leading paragraphs.
+- **`data.table` and `@autoglobal`**: Mark functions that use
+  `data.table` non-standard evaluation with `@autoglobal` so
+  `roxyglobals` declares their symbols in `R/globals.R`.
+- **Internal Functions**: Tag unexported helpers with
+  `@keywords internal` and `@noRd`.
+- **`@param`**:
+  - Lead with a lowercase type, using the minimal type that works
+    (e.g. `a [data.frame()]` rather than
+    `[data.frame()] or [data.table()]`, `numeric vector`,
+    `an object of class \`imumap_dist_matrix\`\`), and end with a
+    period.
+  - Frame logical flags as questions
+    (e.g. `logical scalar; drop unmatched rows? (default: \`TRUE\`).\`).
+  - Write defaults as `(default: <val>)`.
+  - Document `...` as forwarded
+    (`additional arguments passed to [fn()].`), ignored
+    (`additional arguments (currently ignored).`), or via
+    `@inheritDotParams <pkg>::<fn>`.
+- **`@return`**:
+  - Lead with `a <type>, ...` in lowercase
+    (e.g. `a [data.table()], containing...`).
+  - When functions share a topic via `@rdname`, prefix each with the
+    function (e.g. `for \`fn()\`: a \[data.table()\], …\`).
+  - State invisible returns explicitly (e.g. `invisibly returns \`TRUE\`
+    on success.\`).
+  - For lists, use an indented bullet list of element names (in
+    backticks) and types.
+- **External Generics**: Register methods for generics from other
+  packages with `@exportS3Method <pkg>::<generic>`; do not define
+  redundant generics in `imuMAP`.
+- **Markdown**: `roxygen2` markdown mode is on. Use backticks, markdown
+  links (e.g. `[allocate()]`, `[sf::st_transform()]`), lists, and tables
+  rather than raw `\code{}`, `\link{}`, or `\tabular{}`.
+- **Examples**: Exported functions include runnable, fast `@examples`.
+  For slow examples, combine `@examplesIf interactive()` with
+  `\donttest{ ... }`, which keeps `pkgdown` builds fast, satisfies
+  `--as-cran` checks, and still runs in interactive sessions.
+
+### 4. Package Data
+
+- **Naming**: Synthetic datasets end in `_sim` (e.g. `geo_schools_sim`,
+  `geo_cbgs_sim`), matching `imuGAP` (`locations_sim`,
+  `populations_sim`). Prefix spatial layers with `geo_`.
+- **Generation**: Every dataset has a generating script in `data-raw/`.
+  The script’s object names become the dataset names; save with
+  `usethis::use_data(..., overwrite = TRUE, compress = "xz")`.
+- **No real-world identifiers**: Example data must not depend on, or be
+  traceable to, real facilities or individuals. Relabeled public
+  geometries (e.g. Census Block Groups) are fine; place point sources
+  such as schools synthetically. Never read from paths on a developer’s
+  machine.
+- **Types**: Store spatial layers as plain `sf` data frames and tables
+  as plain `data.table`s.
+- **Documentation**: Document each dataset in `R/data.R` using
+  `@name <data>`, `@docType data`, and `@keywords datasets` on a `NULL`
+  object.
+- **Reinstallation**: Vignettes load data with
+  `data(..., package = "imuMAP")`, which reads the **installed**
+  package. After changing data, reinstall (`just install`) before
+  rendering vignettes, or use `just site-full`.
+
+### 5. Voice and Clarity in Documentation and Vignettes
+
+- Write user-facing prose in active voice with an explicit actor. Start
+  with the person, package, or function doing the work: “We designed
+  `imuMAP` to re-project coverage estimates” or “This workflow allocates
+  school-level coverage to Census Block Groups.”
+- Where possible, avoid pronouns in explanatory prose. Use a noun
+  instead: for example, “the tool provides” instead of “it provides”.
+  However, use “we” for authorial voice and “you” for the reader.
+- Prefer concrete, direct verbs over passive phrasing or abstract
+  placeholders. Avoid heavy nominalizations, redundant `to be`
+  constructions, and jargon that readers must decode first.
+- Keep the narrative conversational but formal. Explain the problem,
+  then show how the code solves it in plain English.
+- Introduce visuals directly (e.g. “The following map shows…”).
+- Use consistent terminology so readers can follow one concept from the
+  introduction to the examples.
+
+### 6. Vignette Plots & Dark Mode
+
+- **Solid backgrounds**: In vignette setup chunks, set
+  `knitr::opts_chunk$set(dev.args = list(bg = "white"))`.
+- **Thematic inversion**: Disable automatic plot inversion with
+  `if (requireNamespace("thematic", quietly = TRUE)) thematic::thematic_off()`.
+- **Theme**: Configure
+  [`ggplot2::theme_set()`](https://ggplot2.tidyverse.org/reference/get_theme.html)
+  with white `plot.background`, `panel.background`, and
+  `legend.background`, and black text.
+- **Limits**: Prefer coordinate limits (`coord_cartesian()`,
+  `coord_sf()`) over scale limits, which silently drop out-of-range
+  data.
+- **Dependencies**: Declare every package a vignette uses in
+  `DESCRIPTION` (`Suggests` is enough), and give every chunk a unique
+  label.
+
+### 7. Mermaid Diagrams
+
+- The tracked source is the Mermaid file `vignettes/figures/*.mmd`;
+  `just diagrams` (via `mmdc`) builds SVG (HTML / `pkgdown`) and PDF
+  (LaTeX) outputs, which are gitignored.
+- Embed with `knitr::include_graphics("figures/<name>.svg")` and list
+  the SVG under `resource_files:` in the vignette YAML so `pkgdown`
+  copies it.
+- `pkgdown/extra.css` applies `invert(0.88) hue-rotate(180deg)` to SVG
+  figures in dark mode.
+- Omit step numbers from box labels (wiring conveys order), place box
+  titles at the top, and keep detail text close to title styling so it
+  stays legible when inverted.
+
+### 8. Demos and Shared Helpers
+
+`imuMAP` does not yet ship `demo/` or `inst/helpers/`. When adding them,
+follow the `imuGAP` conventions: index demos in `demo/00Index`, guard
+`Suggests`-only packages with
+[`requireNamespace()`](https://rdrr.io/r/base/ns-load.html), attach
+every package a demo uses (including
+[`library(imuMAP)`](https://accidda.github.io/imuMAP/)), add a
+`just demos` recipe (since `R CMD check` never runs demos), and load
+shared non-API helpers with
+`source(system.file("helpers", "<name>.R", package = "imuMAP", mustWork = TRUE))`.
+
+------------------------------------------------------------------------
+
+## Validation Architecture, Defaults, and Type Safety
+
+- **Boundary validation**: Validate inputs at public entry points (e.g.
+  [`canonicalize_spatial()`](https://accidda.github.io/imuMAP/reference/canonicalize_spatial.md),
+  [`canonicalize_demographics()`](https://accidda.github.io/imuMAP/reference/canonicalize_demographics.md),
+  [`kernel_options()`](https://accidda.github.io/imuMAP/reference/kernel_options.md)).
+  Internal helpers rely on those invariants and do not re-validate, set
+  defaults, or call
+  [`match.arg()`](https://rdrr.io/r/base/match.arg.html), unless they
+  are dedicated `check_*()` validators.
+- **Explicit defaults**: Put defaults for user-facing functions in
+  formal signatures, where documentation, autocomplete, and
+  [`args()`](https://rdrr.io/r/base/args.html) show them. Avoid `NULL`
+  defaults that hide the real default behind fallback chains such as
+  `x %||% y %||% "default"`.
+- **Type-based validation**: Favor classes (e.g. `imumap_dist_matrix`,
+  `imumap_kernel_options`, `imumap_demographics`) over loose lists.
+  Constructors guarantee that required fields are present and typed, so
+  internal code needs no defensive `%||%`.
+
+------------------------------------------------------------------------
+
+## Error Messages, Signaling Standards, and Unit Testing
+
+### 1. Centralized Named Template Constants
+
+- Define error and warning templates as constants prefixed `ERR_` or
+  `MSG_` at the top of each R file, with named `{var}` placeholders:
 
   ``` r
 
-  ERR_INPUT_DIR_NOT_FOUND <- "input directory '{path}' does not exist"
-  ERR_INVALID_GEO_COLUMN  <- "expected column '{col}' in spatial layer '{layer}'"
+  ERR_INVALID_SF <- "argument `{arg}` must be an 'sf' object"
+  ERR_MISSING_COLUMN <- "expected column '{col}' in '{name}'"
   ```
 
-#### Signaling Functions: `stop_fmt_if` and `warn_fmt_if`
+### 2. Signaling Functions: `stop_fmt_if` and `warn_fmt_if`
 
-- When using error signaling helpers, pass named arguments matching
-  `{var}` placeholders.
-- Custom conditions inherit from `imumap_error` or `imumap_warning` (and
-  base `error` / `warning`) for programmatic inspection.
+- Use `stop_fmt_if()` and `warn_fmt_if()` (in `R/errors.R`), passing
+  named arguments that match the template placeholders:
 
-#### Typography: Backticks vs. Single Quotes
+  ``` r
 
-- **Backticks (`` `code` ``)**: Use for formal R code symbols, argument
-  names, function names, expressions, and classes
-  (e.g. `` `path` must be a character scalar ``).
-- **Single Quotes (`'value'`)**: Use for user-supplied string values,
-  file paths, column names, or discrete inputs
-  (e.g. `file '{path}' not found`).
+  stop_fmt_if(!inherits(x, "sf"), ERR_INVALID_SF, arg = "source")
+  ```
 
-#### Markdown List Formatting Standards
+- They raise `imumap_error` and `imumap_warning` conditions, which also
+  inherit from base `error` / `warning`, so callers can catch them by
+  class.
 
-- Precede list blocks with an empty blank line after introductory text.
-- Use consistent bullet markers (`-`) for unordered lists and (`1.`,
-  `2.`) for top-level ordered sequences.
-- Indent sub-lists by 2 or 4 spaces and wrap continuations with matching
-  margins.
+- **Planned (port from `imuGAP`)**: attach the template name as
+  `condition$id` and raw values as `condition$fields`, so callers branch
+  on those instead of parsing
+  [`conditionMessage()`](https://rdrr.io/r/base/conditions.html), and
+  add the `err_pattern()` test helper described below.
 
-------------------------------------------------------------------------
+### 3. Testing Error Messages
 
-## Diagrams & Documentation Assets
+- Assert on error messages with exact regex or template pattern
+  matching. Once `err_pattern()` is ported, use
+  `expect_error(..., err_pattern(ERR_..., arg = "source"))`; it escapes
+  literal template text and treats unsupplied slots as wildcards, so
+  tests check key values without depending on exact phrasing.
 
-- **Mermaid Diagrams**: Diagram sources live in
-  `vignettes/figures/*.mmd`.
-- Compiled SVG/PDF assets are generated via `just diagrams` (integrated
-  into `just docs`, `just render`, and `just site`).
-- Embed diagrams using `knitr::include_graphics("figures/<name>.svg")`.
-- Inverted dark-mode filter styles in `pkgdown/extra.css` ensure
-  diagrams blend seamlessly across light and dark themes.
+### 4. Typography: Backticks vs. Single Quotes
+
+- **Backticks (`` `code` ``)**: R symbols, argument names, function
+  names, expressions, and classes
+  (e.g. `` argument `{arg}` must be an 'sf' object ``).
+- **Single quotes (`'value'`)**: user-supplied values, file paths,
+  column names, and discrete inputs
+  (e.g. `expected column '{col}' in '{name}'`).
+
+### 5. Markdown List Formatting
+
+- Separate introductory text from a list with a blank line.
+- Use `-` for unordered lists and `1.` for ordered lists; indent
+  sub-lists by 2 or 4 spaces.
+- Align multi-line continuations with the item text (2 spaces for `-`, 3
+  for `1.`).
+- Avoid em-dashes in vignettes, documentation, and comments; prefer
+  commas, parentheses, colons, semicolons, or separate sentences.
 
 ------------------------------------------------------------------------
 
 ## Pull Request and CI Workflows
 
-Every pull request triggers automated GitHub Actions workflows that
-delegate directly to `justfile` recipes:
+Every pull request triggers GitHub Actions workflows that delegate to
+`justfile` recipes:
 
-1.  **`R-CMD-check`**: Runs `R CMD check --as-cran` across Ubuntu,
-    macOS, and Windows on R release, oldrel, and devel (9 jobs), using
-    shared build artifacts.
-2.  **`lint`**: Runs `just lint` (verifying `air format . --check` and
-    [`lintr::lint_package()`](https://lintr.r-lib.org/reference/lint.html)).
-3.  **`test-coverage`**: Computes code coverage with `covr` and uploads
+1.  **`R-CMD-check`**: Runs `R CMD check --as-cran` using shared build
+    artifacts. Pull requests check R release on Ubuntu, macOS, and
+    Windows; pushes to `main` run the full matrix (release, oldrel, and
+    devel on each OS), with R-devel allowed to fail.
+2.  **`lint`**: Runs `just lint`.
+3.  **`test-coverage`**: Computes coverage with `covr` and uploads
     results to Codecov.
-4.  **`pkgdown`**: Builds the documentation site and validates
-    vignettes. Deployed to GitHub Pages upon push to `main` and
-    published releases.
+4.  **`pkgdown`**: Builds the documentation site and confirms that
+    vignettes compile; deploys to GitHub Pages on pushes to `main` and
+    on releases.
 
 All checks must pass before merging.

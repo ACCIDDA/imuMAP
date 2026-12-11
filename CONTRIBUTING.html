@@ -41,126 +41,232 @@
 
 <div id="contributing-to-imumap" class="section level1">
 
-<p>Thank you for your interest in contributing to <code>imuMAP</code>! This guide explains how to contribute to the package and how to keep the project documentation clear, consistent, and approachable.</p>
+<p>Thank you for your interest in contributing to <code>imuMAP</code>! This guide explains how to develop, test, and propose changes to the package, and how to keep code and documentation clear and consistent. For a condensed rule list (also used by AI coding agents), see <a href="AGENTS.html">AGENTS.md</a>. We keep these conventions aligned with the sibling package <a href="https://github.com/ACCIDDA/imuGAP" class="external-link"><code>imuGAP</code></a>.</p>
 <hr><div class="section level2">
+<h2 id="code-of-conduct">Code of Conduct<a class="anchor" aria-label="anchor" href="#code-of-conduct"></a></h2>
+<p>We expect all contributors to be respectful and professional in every interaction: issues, pull requests, code reviews, and discussions. Constructive feedback is welcome; personal attacks and dismissive language are not.</p>
+<hr></div>
+<div class="section level2">
 <h2 id="architecture--scope">Architecture &amp; Scope<a class="anchor" aria-label="anchor" href="#architecture--scope"></a></h2>
 <p><code>imuMAP</code> (<em>Immunity: Mapping, Aggregation, and Projection</em>) provides geospatial mapping, spatial aggregation, and re-projection tools to translate and visualize vaccination coverage estimates across spatial organizations and scales.</p>
 <ul><li>
-<strong>Relation to <code>imuGAP</code></strong>: <code>imuGAP</code> holds the statistical model definitions (Stan) and Bayesian parameter estimation. <code>imuMAP</code> should support consuming <code>imuGAP</code> predict outputs (after mild transformation), but should not be tightly coupled (i.e. support the <em>inputs</em> rather than the specific process that generated them). <code>imuMAP</code> concerns downstream mapping, spatial aggregation, re-projecting estimates onto alternative administrative/geographic scales, and cartographic visualization.</li>
+<strong>Relation to <code>imuGAP</code></strong>: <code>imuGAP</code> holds the statistical model definitions (Stan) and Bayesian parameter estimation. <code>imuMAP</code> should support consuming <code>imuGAP</code> predict outputs (after mild transformation), but should not be tightly coupled: support the <em>inputs</em> rather than the specific process that generated them. <code>imuMAP</code> concerns downstream mapping, spatial aggregation, re-projecting estimates onto alternative administrative or geographic scales, and cartographic visualization.</li>
 </ul><hr></div>
 <div class="section level2">
-<h2 id="coding-standards--tooling">Coding Standards &amp; Tooling<a class="anchor" aria-label="anchor" href="#coding-standards--tooling"></a></h2>
-<p>We adhere to modern R package conventions and use automated tooling for code formatting and quality checks:</p>
-<div class="section level3">
-<h3 id="id_1-code-formatting-with-air">1. Code Formatting with <code>air</code>
-<a class="anchor" aria-label="anchor" href="#id_1-code-formatting-with-air"></a></h3>
-<ul><li><p>All R code must be formatted using <a href="https://github.com/posit-dev/air" class="external-link"><code>air</code></a>.</p></li>
+<h2 id="reporting-bugs-and-feature-requests">Reporting Bugs and Feature Requests<a class="anchor" aria-label="anchor" href="#reporting-bugs-and-feature-requests"></a></h2>
+<ul><li>
+<strong>Bugs</strong>: Use the <a href="https://github.com/ACCIDDA/imuMAP/issues/new?template=bug_report.yml" class="external-link">bug report template</a>. Include a minimal reproducible example (reprex), session info, and operating system.</li>
 <li>
-<p>Format your code locally before committing:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">just</span> format</span></code></pre></div>
-</li>
+<strong>Features</strong>: Use the <a href="https://github.com/ACCIDDA/imuMAP/issues/new?template=feature_request.yml" class="external-link">feature request template</a>. Explain the use case and how it connects to the <code>imuMAP</code> workflow (canonicalize, distances and eligibility, weights, allocation, mapping).</li>
+</ul><hr></div>
+<div class="section level2">
+<h2 id="development-workflow--just-recipes">Development Workflow &amp; <code>just</code> Recipes<a class="anchor" aria-label="anchor" href="#development-workflow--just-recipes"></a></h2>
+<p>We use <a href="https://github.com/casey/just" class="external-link"><code>just</code></a> to automate development tasks. The <code>justfile</code> is the <strong>single authoritative reference</strong> for build, documentation, verification, and diagram actions, both locally and in GitHub Actions CI.</p>
+<table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Recipe</th>
+<th>Description</th>
+</tr></thead><tbody><tr><td><code>just</code></td>
+<td>Standard validation pipeline: format, lint, docs, test</td>
+</tr><tr><td><code>just clean</code></td>
+<td>Remove build, check, and rendered diagram artifacts</td>
+</tr><tr><td><code>just format</code></td>
+<td>Format R code with <code>air</code>
+</td>
+</tr><tr><td><code>just lint</code></td>
+<td>Check formatting (<code>air format . --check</code>) and lint (<code><a href="https://lintr.r-lib.org/reference/lint.html" class="external-link">lintr::lint_package()</a></code>)</td>
+</tr><tr><td><code>just docs</code></td>
+<td>Compile diagrams and regenerate roxygen documentation (<code>man/</code>, <code>NAMESPACE</code>, <code>R/globals.R</code>)</td>
+</tr><tr><td><code>just diagrams</code></td>
+<td>Compile Mermaid source diagrams (<code>.mmd</code> to <code>.svg</code> / <code>.pdf</code>)</td>
+</tr><tr><td><code>just install</code></td>
+<td>Install the package into the local R library</td>
+</tr><tr><td><code>just test</code></td>
+<td>Run the <code>testthat</code> suite</td>
+</tr><tr><td><code>just test-fast [filter]</code></td>
+<td>Run tests, stopping on first failure (optionally filtered)</td>
+</tr><tr><td><code>just coverage</code></td>
+<td>Measure test coverage with <code>covr</code>
+</td>
+</tr><tr><td><code>just spell</code></td>
+<td>Check spelling across docs and vignettes with <code>spelling</code>
+</td>
+</tr><tr><td><code>just render</code></td>
+<td>Render all vignettes to HTML and PDF</td>
+</tr><tr><td>
+<code>just site</code> / <code>just site-quick</code>
+</td>
+<td>Fast <code>pkgdown</code> build (no reinstall)</td>
+</tr><tr><td><code>just site-full</code></td>
+<td>Full <code>pkgdown</code> build with package reinstall (needed after data changes)</td>
+</tr><tr><td><code>just site-preview [item] [port]</code></td>
+<td>Preview the <code>pkgdown</code> site on localhost</td>
+</tr><tr><td><code>just build</code></td>
+<td>Build the package <code>.tar.gz</code>
+</td>
+</tr><tr><td><code>just check</code></td>
+<td>Check the package archive</td>
+</tr><tr><td><code>just check-cran</code></td>
+<td>Check the package archive with <code>--as-cran</code>
+</td>
+</tr></tbody></table><hr></div>
+<div class="section level2">
+<h2 id="code-coverage-and-spell-checking">Code Coverage and Spell Checking<a class="anchor" aria-label="anchor" href="#code-coverage-and-spell-checking"></a></h2>
+<ul><li>Run <code>just coverage</code> to measure coverage. CI (<code>.github/workflows/test-coverage.yaml</code>) uploads reports to Codecov on every pull request. Aim for high coverage (over 90%, targeting 100%) of manually authored files in <code>R/</code>. <code>.covrignore</code> excludes generated files (<code>R/globals.R</code>) and standalone scripts.</li>
+<li>Run <code>just spell</code> to check <code>.Rd</code> documentation, vignettes, and <code>README.md</code>. Keep legitimate technical terms in <code>inst/WORDLIST</code>; update it with <code>Rscript -e "spelling::update_wordlist()"</code>.</li>
+</ul><hr></div>
+<div class="section level2">
+<h2 id="code-style-linting-and-documentation">Code Style, Linting, and Documentation<a class="anchor" aria-label="anchor" href="#code-style-linting-and-documentation"></a></h2>
+<div class="section level3">
+<h3 id="id_1-formatting--linting">1. Formatting &amp; Linting<a class="anchor" aria-label="anchor" href="#id_1-formatting--linting"></a></h3>
+<ul><li>Format R code with <a href="https://github.com/posit-dev/air" class="external-link"><code>air</code></a> (<code>just format</code>) and lint with <code>lintr</code> (<code>just lint</code>, rules in <code>.lintr</code>): line length of at most 100, snake_case naming, and implicit returns. <code>inst/scripts/</code>, <code>inst/analysis/</code>, and <code>data-raw/</code> are excluded from linting.</li>
+<li>Use the base R pipe (<code>|&gt;</code>) rather than <code>%&gt;%</code>, and prefer <code>data.table</code> and <code>sf</code> over <code>dplyr</code>.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="id_2-static-analysis-with-lintr">2. Static Analysis with <code>lintr</code>
-<a class="anchor" aria-label="anchor" href="#id_2-static-analysis-with-lintr"></a></h3>
-<ul><li><p>We use <code>lintr</code> to ensure style consistency (line length <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≤</mo><mn>100</mn></mrow><annotation encoding="application/x-tex">\le 100</annotation></semantics></math>, snake_case naming, implicit return style).</p></li>
+<h3 id="id_2-tracked-vs-untracked-artifacts">2. Tracked vs. Untracked Artifacts<a class="anchor" aria-label="anchor" href="#id_2-tracked-vs-untracked-artifacts"></a></h3>
+<ul><li>
+<strong>Untracked, generated</strong>: <code>R/globals.R</code> and <code>man/*.Rd</code> (from <code>roxygen2</code> and <code>roxyglobals</code>, via <code>just docs</code>); diagram images in <code>vignettes/figures/</code> (via <code>just diagrams</code>); build outputs (<code>*.tar.gz</code>, <code>*.Rcheck/</code>, <code>docs/</code>).</li>
 <li>
-<p>Check your code locally:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">just</span> lint</span></code></pre></div>
-</li>
+<strong>Tracked</strong>: <code>NAMESPACE</code>, Mermaid sources (<code>vignettes/figures/*.mmd</code>), package data (<code>data/*.rda</code>) and the <code>data-raw/</code> scripts that generate it.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="id_3-documentation-with-roxygen2">3. Documentation with <code>roxygen2</code>
-<a class="anchor" aria-label="anchor" href="#id_3-documentation-with-roxygen2"></a></h3>
-<ul><li><p>All public and internal functions must be thoroughly documented using <code>roxygen2</code> with Markdown support enabled (<code>Roxygen: list(markdown = TRUE, ...)</code>).</p></li>
-<li><p>Always use explicit <code>@title</code> and <code>@description</code> tags in roxygen documentation blocks.</p></li>
-<li><p>Unexported internal functions should be marked with <code>@keywords internal</code> and <code>@noRd</code> to keep code documented in source without generating unused <code>.Rd</code> files.</p></li>
+<h3 id="id_3-roxygen-documentation-conventions">3. Roxygen Documentation Conventions<a class="anchor" aria-label="anchor" href="#id_3-roxygen-documentation-conventions"></a></h3>
+<ul><li>
+<strong>Explicit <code>@title</code> and <code>@description</code></strong>: Always provide both tags rather than relying on inference from leading paragraphs.</li>
 <li>
-<p><code>man/*.Rd</code> and <code>NAMESPACE</code> are generated from roxygen comments:</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="ex">just</span> docs</span></code></pre></div>
-</li>
+<strong><code>data.table</code> and <code>@autoglobal</code></strong>: Mark functions that use <code>data.table</code> non-standard evaluation with <code>@autoglobal</code> so <code>roxyglobals</code> declares their symbols in <code>R/globals.R</code>.</li>
+<li>
+<strong>Internal Functions</strong>: Tag unexported helpers with <code>@keywords internal</code> and <code>@noRd</code>.</li>
+<li>
+<strong><code>@param</code></strong>:
+<ul><li>Lead with a lowercase type, using the minimal type that works (e.g. <code>a [data.frame()]</code> rather than <code>[data.frame()] or [data.table()]</code>, <code>numeric vector</code>, <code>an object of class \</code>imumap_dist_matrix``), and end with a period.</li>
+<li>Frame logical flags as questions (e.g. <code>logical scalar; drop unmatched rows? (default: \</code>TRUE`).`).</li>
+<li>Write defaults as <code>(default: &lt;val&gt;)</code>.</li>
+<li>Document <code>...</code> as forwarded (<code>additional arguments passed to [fn()].</code>), ignored (<code>additional arguments (currently ignored).</code>), or via <code>@inheritDotParams &lt;pkg&gt;::&lt;fn&gt;</code>.</li>
+</ul></li>
+<li>
+<strong><code>@return</code></strong>:
+<ul><li>Lead with <code>a &lt;type&gt;, ...</code> in lowercase (e.g. <code>a [data.table()], containing...</code>).</li>
+<li>When functions share a topic via <code>@rdname</code>, prefix each with the function (e.g. <code>for \</code>fn()`: a [data.table()], …`).</li>
+<li>State invisible returns explicitly (e.g. <code>invisibly returns \</code>TRUE` on success.`).</li>
+<li>For lists, use an indented bullet list of element names (in backticks) and types.</li>
+</ul></li>
+<li>
+<strong>External Generics</strong>: Register methods for generics from other packages with <code>@exportS3Method &lt;pkg&gt;::&lt;generic&gt;</code>; do not define redundant generics in <code>imuMAP</code>.</li>
+<li>
+<strong>Markdown</strong>: <code>roxygen2</code> markdown mode is on. Use backticks, markdown links (e.g. <code>[allocate()]</code>, <code>[sf::st_transform()]</code>), lists, and tables rather than raw <code>\code{}</code>, <code>\link{}</code>, or <code>\tabular{}</code>.</li>
+<li>
+<strong>Examples</strong>: Exported functions include runnable, fast <code>@examples</code>. For slow examples, combine <code>@examplesIf interactive()</code> with <code>\donttest{ ... }</code>, which keeps <code>pkgdown</code> builds fast, satisfies <code>--as-cran</code> checks, and still runs in interactive sessions.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="id_4-voice-and-clarity-in-documentation-and-vignettes">4. Voice and Clarity in Documentation and Vignettes<a class="anchor" aria-label="anchor" href="#id_4-voice-and-clarity-in-documentation-and-vignettes"></a></h3>
-<ul><li>Write user-facing prose in active voice with an explicit actor.</li>
-<li>Start with the person, package, or function doing the work: “We designed <code>imuMAP</code> to re-project coverage estimates” or “This workflow allocates school-level coverage to Census Block Groups.”</li>
-<li>Where possible, avoid pronouns in explanatory prose. Use a noun instead: for example, “the tool provides” instead of “it provides”. However, “we” for authorial voice and “you” for the reader are preferred.</li>
-<li>Prefer concrete, direct verbs over passive phrasing or abstract placeholders. Avoid heavy nominalizations, redundant <code>to be</code> constructions, and jargon that readers need to decode before they reach the point.</li>
+<h3 id="id_4-package-data">4. Package Data<a class="anchor" aria-label="anchor" href="#id_4-package-data"></a></h3>
+<ul><li>
+<strong>Naming</strong>: Synthetic datasets end in <code>_sim</code> (e.g. <code>geo_schools_sim</code>, <code>geo_cbgs_sim</code>), matching <code>imuGAP</code> (<code>locations_sim</code>, <code>populations_sim</code>). Prefix spatial layers with <code>geo_</code>.</li>
+<li>
+<strong>Generation</strong>: Every dataset has a generating script in <code>data-raw/</code>. The script’s object names become the dataset names; save with <code>usethis::use_data(..., overwrite = TRUE, compress = "xz")</code>.</li>
+<li>
+<strong>No real-world identifiers</strong>: Example data must not depend on, or be traceable to, real facilities or individuals. Relabeled public geometries (e.g. Census Block Groups) are fine; place point sources such as schools synthetically. Never read from paths on a developer’s machine.</li>
+<li>
+<strong>Types</strong>: Store spatial layers as plain <code>sf</code> data frames and tables as plain <code>data.table</code>s.</li>
+<li>
+<strong>Documentation</strong>: Document each dataset in <code>R/data.R</code> using <code>@name &lt;data&gt;</code>, <code>@docType data</code>, and <code>@keywords datasets</code> on a <code>NULL</code> object.</li>
+<li>
+<strong>Reinstallation</strong>: Vignettes load data with <code>data(..., package = "imuMAP")</code>, which reads the <strong>installed</strong> package. After changing data, reinstall (<code>just install</code>) before rendering vignettes, or use <code>just site-full</code>.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_5-voice-and-clarity-in-documentation-and-vignettes">5. Voice and Clarity in Documentation and Vignettes<a class="anchor" aria-label="anchor" href="#id_5-voice-and-clarity-in-documentation-and-vignettes"></a></h3>
+<ul><li>Write user-facing prose in active voice with an explicit actor. Start with the person, package, or function doing the work: “We designed <code>imuMAP</code> to re-project coverage estimates” or “This workflow allocates school-level coverage to Census Block Groups.”</li>
+<li>Where possible, avoid pronouns in explanatory prose. Use a noun instead: for example, “the tool provides” instead of “it provides”. However, use “we” for authorial voice and “you” for the reader.</li>
+<li>Prefer concrete, direct verbs over passive phrasing or abstract placeholders. Avoid heavy nominalizations, redundant <code>to be</code> constructions, and jargon that readers must decode first.</li>
 <li>Keep the narrative conversational but formal. Explain the problem, then show how the code solves it in plain English.</li>
-<li>Use consistent terminology across documentation and vignettes so readers can follow the same concept from the intro to the examples.</li>
-</ul><hr></div>
-</div>
-<div class="section level2">
-<h2 id="unit-testing--test-driven-development">Unit Testing &amp; Test-Driven Development<a class="anchor" aria-label="anchor" href="#unit-testing--test-driven-development"></a></h2>
-<p>We use <code>testthat</code> (edition 3) for unit and integration testing.</p>
-<div class="section level3">
-<h3 id="id_1-running-tests">1. Running Tests<a class="anchor" aria-label="anchor" href="#id_1-running-tests"></a></h3>
-<ul><li>
-<p>Run full test suite:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="ex">just</span> test</span></code></pre></div>
-</li>
-<li>
-<p>Run test suite stopping on first failure:</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="ex">just</span> test-fast</span></code></pre></div>
-</li>
-<li>
-<p>Check test coverage:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">just</span> coverage</span></code></pre></div>
-</li>
+<li>Introduce visuals directly (e.g. “The following map shows…”).</li>
+<li>Use consistent terminology so readers can follow one concept from the introduction to the examples.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="id_2-error-messages-signaling-standards-and-unit-testing">2. Error Messages, Signaling Standards, and Unit Testing<a class="anchor" aria-label="anchor" href="#id_2-error-messages-signaling-standards-and-unit-testing"></a></h3>
-<p>All user-facing validation errors and warnings should follow these standards:</p>
-<div class="section level4">
-<h4 id="centralized-named-template-constants">Centralized Named Template Constants<a class="anchor" aria-label="anchor" href="#centralized-named-template-constants"></a></h4>
-<ul><li><p>Define error and warning message format strings as constants at the top of each R file prefixed with <code>ERR_</code> or <code>MSG_</code>:</p></li>
-<li>
-<p>Use named <code>{var}</code> placeholders rather than cryptic format specifiers:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ERR_INPUT_DIR_NOT_FOUND</span> <span class="op">&lt;-</span> <span class="st">"input directory '{path}' does not exist"</span></span>
-<span><span class="va">ERR_INVALID_GEO_COLUMN</span>  <span class="op">&lt;-</span> <span class="st">"expected column '{col}' in spatial layer '{layer}'"</span></span></code></pre></div>
-</li>
-</ul></div>
-<div class="section level4">
-<h4 id="signaling-functions-stop_fmt_if-and-warn_fmt_if">Signaling Functions: <code>stop_fmt_if</code> and <code>warn_fmt_if</code>
-<a class="anchor" aria-label="anchor" href="#signaling-functions-stop_fmt_if-and-warn_fmt_if"></a></h4>
-<ul><li>When using error signaling helpers, pass named arguments matching <code>{var}</code> placeholders.</li>
-<li>Custom conditions inherit from <code>imumap_error</code> or <code>imumap_warning</code> (and base <code>error</code> / <code>warning</code>) for programmatic inspection.</li>
-</ul></div>
-<div class="section level4">
-<h4 id="typography-backticks-vs-single-quotes">Typography: Backticks vs. Single Quotes<a class="anchor" aria-label="anchor" href="#typography-backticks-vs-single-quotes"></a></h4>
+<h3 id="id_6-vignette-plots--dark-mode">6. Vignette Plots &amp; Dark Mode<a class="anchor" aria-label="anchor" href="#id_6-vignette-plots--dark-mode"></a></h3>
 <ul><li>
-<strong>Backticks (<code>`code`</code>)</strong>: Use for formal R code symbols, argument names, function names, expressions, and classes (e.g. <code>`path` must be a character scalar</code>).</li>
+<strong>Solid backgrounds</strong>: In vignette setup chunks, set <code>knitr::opts_chunk$set(dev.args = list(bg = "white"))</code>.</li>
 <li>
-<strong>Single Quotes (<code>'value'</code>)</strong>: Use for user-supplied string values, file paths, column names, or discrete inputs (e.g. <code>file '{path}' not found</code>).</li>
+<strong>Thematic inversion</strong>: Disable automatic plot inversion with <code>if (requireNamespace("thematic", quietly = TRUE)) thematic::thematic_off()</code>.</li>
+<li>
+<strong>Theme</strong>: Configure <code><a href="https://ggplot2.tidyverse.org/reference/get_theme.html" class="external-link">ggplot2::theme_set()</a></code> with white <code>plot.background</code>, <code>panel.background</code>, and <code>legend.background</code>, and black text.</li>
+<li>
+<strong>Limits</strong>: Prefer coordinate limits (<code>coord_cartesian()</code>, <code>coord_sf()</code>) over scale limits, which silently drop out-of-range data.</li>
+<li>
+<strong>Dependencies</strong>: Declare every package a vignette uses in <code>DESCRIPTION</code> (<code>Suggests</code> is enough), and give every chunk a unique label.</li>
 </ul></div>
-<div class="section level4">
-<h4 id="markdown-list-formatting-standards">Markdown List Formatting Standards<a class="anchor" aria-label="anchor" href="#markdown-list-formatting-standards"></a></h4>
-<ul><li>Precede list blocks with an empty blank line after introductory text.</li>
-<li>Use consistent bullet markers (<code>-</code>) for unordered lists and (<code>1.</code>, <code>2.</code>) for top-level ordered sequences.</li>
-<li>Indent sub-lists by 2 or 4 spaces and wrap continuations with matching margins.</li>
-</ul><hr></div>
-</div>
+<div class="section level3">
+<h3 id="id_7-mermaid-diagrams">7. Mermaid Diagrams<a class="anchor" aria-label="anchor" href="#id_7-mermaid-diagrams"></a></h3>
+<ul><li>The tracked source is the Mermaid file <code>vignettes/figures/*.mmd</code>; <code>just diagrams</code> (via <code>mmdc</code>) builds SVG (HTML / <code>pkgdown</code>) and PDF (LaTeX) outputs, which are gitignored.</li>
+<li>Embed with <code>knitr::include_graphics("figures/&lt;name&gt;.svg")</code> and list the SVG under <code>resource_files:</code> in the vignette YAML so <code>pkgdown</code> copies it.</li>
+<li>
+<code>pkgdown/extra.css</code> applies <code>invert(0.88) hue-rotate(180deg)</code> to SVG figures in dark mode.</li>
+<li>Omit step numbers from box labels (wiring conveys order), place box titles at the top, and keep detail text close to title styling so it stays legible when inverted.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_8-demos-and-shared-helpers">8. Demos and Shared Helpers<a class="anchor" aria-label="anchor" href="#id_8-demos-and-shared-helpers"></a></h3>
+<p><code>imuMAP</code> does not yet ship <code>demo/</code> or <code>inst/helpers/</code>. When adding them, follow the <code>imuGAP</code> conventions: index demos in <code>demo/00Index</code>, guard <code>Suggests</code>-only packages with <code><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace()</a></code>, attach every package a demo uses (including <code><a href="https://accidda.github.io/imuMAP/">library(imuMAP)</a></code>), add a <code>just demos</code> recipe (since <code>R CMD check</code> never runs demos), and load shared non-API helpers with <code>source(system.file("helpers", "&lt;name&gt;.R", package = "imuMAP", mustWork = TRUE))</code>.</p>
+<hr></div>
 </div>
 <div class="section level2">
-<h2 id="diagrams--documentation-assets">Diagrams &amp; Documentation Assets<a class="anchor" aria-label="anchor" href="#diagrams--documentation-assets"></a></h2>
+<h2 id="validation-architecture-defaults-and-type-safety">Validation Architecture, Defaults, and Type Safety<a class="anchor" aria-label="anchor" href="#validation-architecture-defaults-and-type-safety"></a></h2>
 <ul><li>
-<strong>Mermaid Diagrams</strong>: Diagram sources live in <code>vignettes/figures/*.mmd</code>.</li>
-<li>Compiled SVG/PDF assets are generated via <code>just diagrams</code> (integrated into <code>just docs</code>, <code>just render</code>, and <code>just site</code>).</li>
-<li>Embed diagrams using <code>knitr::include_graphics("figures/&lt;name&gt;.svg")</code>.</li>
-<li>Inverted dark-mode filter styles in <code>pkgdown/extra.css</code> ensure diagrams blend seamlessly across light and dark themes.</li>
+<strong>Boundary validation</strong>: Validate inputs at public entry points (e.g. <code><a href="reference/canonicalize_spatial.html">canonicalize_spatial()</a></code>, <code><a href="reference/canonicalize_demographics.html">canonicalize_demographics()</a></code>, <code><a href="reference/kernel_options.html">kernel_options()</a></code>). Internal helpers rely on those invariants and do not re-validate, set defaults, or call <code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code>, unless they are dedicated <code>check_*()</code> validators.</li>
+<li>
+<strong>Explicit defaults</strong>: Put defaults for user-facing functions in formal signatures, where documentation, autocomplete, and <code><a href="https://rdrr.io/r/base/args.html" class="external-link">args()</a></code> show them. Avoid <code>NULL</code> defaults that hide the real default behind fallback chains such as <code>x %||% y %||% "default"</code>.</li>
+<li>
+<strong>Type-based validation</strong>: Favor classes (e.g. <code>imumap_dist_matrix</code>, <code>imumap_kernel_options</code>, <code>imumap_demographics</code>) over loose lists. Constructors guarantee that required fields are present and typed, so internal code needs no defensive <code>%||%</code>.</li>
 </ul><hr></div>
+<div class="section level2">
+<h2 id="error-messages-signaling-standards-and-unit-testing">Error Messages, Signaling Standards, and Unit Testing<a class="anchor" aria-label="anchor" href="#error-messages-signaling-standards-and-unit-testing"></a></h2>
+<div class="section level3">
+<h3 id="id_1-centralized-named-template-constants">1. Centralized Named Template Constants<a class="anchor" aria-label="anchor" href="#id_1-centralized-named-template-constants"></a></h3>
+<ul><li>
+<p>Define error and warning templates as constants prefixed <code>ERR_</code> or <code>MSG_</code> at the top of each R file, with named <code>{var}</code> placeholders:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ERR_INVALID_SF</span> <span class="op">&lt;-</span> <span class="st">"argument `{arg}` must be an 'sf' object"</span></span>
+<span><span class="va">ERR_MISSING_COLUMN</span> <span class="op">&lt;-</span> <span class="st">"expected column '{col}' in '{name}'"</span></span></code></pre></div>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_2-signaling-functions-stop_fmt_if-and-warn_fmt_if">2. Signaling Functions: <code>stop_fmt_if</code> and <code>warn_fmt_if</code>
+<a class="anchor" aria-label="anchor" href="#id_2-signaling-functions-stop_fmt_if-and-warn_fmt_if"></a></h3>
+<ul><li>
+<p>Use <code>stop_fmt_if()</code> and <code>warn_fmt_if()</code> (in <code>R/errors.R</code>), passing named arguments that match the template placeholders:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">stop_fmt_if</span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="va">x</span>, <span class="st">"sf"</span><span class="op">)</span>, <span class="va">ERR_INVALID_SF</span>, arg <span class="op">=</span> <span class="st">"source"</span><span class="op">)</span></span></code></pre></div>
+</li>
+<li><p>They raise <code>imumap_error</code> and <code>imumap_warning</code> conditions, which also inherit from base <code>error</code> / <code>warning</code>, so callers can catch them by class.</p></li>
+<li><p><strong>Planned (port from <code>imuGAP</code>)</strong>: attach the template name as <code>condition$id</code> and raw values as <code>condition$fields</code>, so callers branch on those instead of parsing <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage()</a></code>, and add the <code>err_pattern()</code> test helper described below.</p></li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_3-testing-error-messages">3. Testing Error Messages<a class="anchor" aria-label="anchor" href="#id_3-testing-error-messages"></a></h3>
+<ul><li>Assert on error messages with exact regex or template pattern matching. Once <code>err_pattern()</code> is ported, use <code>expect_error(..., err_pattern(ERR_..., arg = "source"))</code>; it escapes literal template text and treats unsupplied slots as wildcards, so tests check key values without depending on exact phrasing.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_4-typography-backticks-vs-single-quotes">4. Typography: Backticks vs. Single Quotes<a class="anchor" aria-label="anchor" href="#id_4-typography-backticks-vs-single-quotes"></a></h3>
+<ul><li>
+<strong>Backticks (<code>`code`</code>)</strong>: R symbols, argument names, function names, expressions, and classes (e.g. <code>argument `{arg}` must be an 'sf' object</code>).</li>
+<li>
+<strong>Single quotes (<code>'value'</code>)</strong>: user-supplied values, file paths, column names, and discrete inputs (e.g. <code>expected column '{col}' in '{name}'</code>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="id_5-markdown-list-formatting">5. Markdown List Formatting<a class="anchor" aria-label="anchor" href="#id_5-markdown-list-formatting"></a></h3>
+<ul><li>Separate introductory text from a list with a blank line.</li>
+<li>Use <code>-</code> for unordered lists and <code>1.</code> for ordered lists; indent sub-lists by 2 or 4 spaces.</li>
+<li>Align multi-line continuations with the item text (2 spaces for <code>-</code>, 3 for <code>1.</code>).</li>
+<li>Avoid em-dashes in vignettes, documentation, and comments; prefer commas, parentheses, colons, semicolons, or separate sentences.</li>
+</ul><hr></div>
+</div>
 <div class="section level2">
 <h2 id="pull-request-and-ci-workflows">Pull Request and CI Workflows<a class="anchor" aria-label="anchor" href="#pull-request-and-ci-workflows"></a></h2>
-<p>Every pull request triggers automated GitHub Actions workflows that delegate directly to <code>justfile</code> recipes:</p>
+<p>Every pull request triggers GitHub Actions workflows that delegate to <code>justfile</code> recipes:</p>
 <ol style="list-style-type: decimal"><li>
-<strong><code>R-CMD-check</code></strong>: Runs <code>R CMD check --as-cran</code> across Ubuntu, macOS, and Windows on R release, oldrel, and devel (9 jobs), using shared build artifacts.</li>
+<strong><code>R-CMD-check</code></strong>: Runs <code>R CMD check --as-cran</code> using shared build artifacts. Pull requests check R release on Ubuntu, macOS, and Windows; pushes to <code>main</code> run the full matrix (release, oldrel, and devel on each OS), with R-devel allowed to fail.</li>
 <li>
-<strong><code>lint</code></strong>: Runs <code>just lint</code> (verifying <code>air format . --check</code> and <code><a href="https://lintr.r-lib.org/reference/lint.html" class="external-link">lintr::lint_package()</a></code>).</li>
+<strong><code>lint</code></strong>: Runs <code>just lint</code>.</li>
 <li>
-<strong><code>test-coverage</code></strong>: Computes code coverage with <code>covr</code> and uploads results to Codecov.</li>
+<strong><code>test-coverage</code></strong>: Computes coverage with <code>covr</code> and uploads results to Codecov.</li>
 <li>
-<strong><code>pkgdown</code></strong>: Builds the documentation site and validates vignettes. Deployed to GitHub Pages upon push to <code>main</code> and published releases.</li>
+<strong><code>pkgdown</code></strong>: Builds the documentation site and confirms that vignettes compile; deploys to GitHub Pages on pushes to <code>main</code> and on releases.</li>
 </ol><p>All checks must pass before merging.</p>
 </div>
 </div>
