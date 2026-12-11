@@ -70,7 +70,10 @@ jobs:
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v5
         with:
-          fail_ci_if_error: ${{ github.event_name != 'pull_request' || ! github.event.pull_request.head.repo.fork }}
+          # TODO: restore strict uploads once Codecov is set up for imuMAP (needs
+          # a CODECOV_TOKEN secret); was: github.event_name != 'pull_request' ||
+          # ! github.event.pull_request.head.repo.fork
+          fail_ci_if_error: false
           files: ./cobertura.xml
           plugins: noop
           disable_search: true
