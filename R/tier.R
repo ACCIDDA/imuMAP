@@ -45,7 +45,10 @@ allocation_tier <- function(
   options = list()
 ) {
   stop_fmt_if(
-    missing(name) || !is.character(name) || length(name) != 1 || nchar(name) == 0,
+    missing(name) ||
+      !is.character(name) ||
+      length(name) != 1 ||
+      nchar(name) == 0,
     ERR_TIER_MISSING_NAME
   )
 
@@ -53,7 +56,10 @@ allocation_tier <- function(
 
   if (!is.null(eligibility)) {
     stop_fmt_if(
-      !inherits(eligibility, c("imumap_eligibility_rule", "imumap_eligibility_rules")) &&
+      !inherits(
+        eligibility,
+        c("imumap_eligibility_rule", "imumap_eligibility_rules")
+      ) &&
         !is.list(eligibility),
       ERR_INVALID_ELIGIBILITY,
       arg = "eligibility"
@@ -61,7 +67,8 @@ allocation_tier <- function(
   }
 
   stop_fmt_if(
-    !inherits(kernel_options, "imumap_kernel_options") && !is.function(kernel_options),
+    !inherits(kernel_options, "imumap_kernel_options") &&
+      !is.function(kernel_options),
     ERR_INVALID_KERNEL_OPTIONS,
     arg = "kernel_options"
   )
@@ -90,7 +97,9 @@ allocation_tier <- function(
 #' @export
 print.imumap_allocation_tier <- function(x, ...) {
   cat(
-    "<imumap_allocation_tier: ", x$name, ">\n",
+    "<imumap_allocation_tier: ",
+    x$name,
+    ">\n",
     "Source filter: ",
     if (is.null(x$source_filter)) {
       "<all>"
@@ -100,9 +109,12 @@ print.imumap_allocation_tier <- function(x, ...) {
       "<custom filter>"
     },
     "\n",
-    "Method:        ", x$method, "\n",
+    "Method:        ",
+    x$method,
+    "\n",
     "Eligibility:   ",
-    if (is.null(x$eligibility)) "<none>" else class(x$eligibility)[1], "\n",
+    if (is.null(x$eligibility)) "<none>" else class(x$eligibility)[1],
+    "\n",
     sep = ""
   )
   invisible(x)
@@ -120,7 +132,11 @@ print.imumap_allocation_tier <- function(x, ...) {
 #' @keywords internal
 #' @noRd
 validate_tiers <- function(tiers, source_data) {
-  stop_fmt_if(!is.list(tiers) || length(tiers) == 0, ERR_INVALID_TIER, arg = "tiers")
+  stop_fmt_if(
+    !is.list(tiers) || length(tiers) == 0,
+    ERR_INVALID_TIER,
+    arg = "tiers"
+  )
 
   tier_names <- character(length(tiers))
   for (i in seq_along(tiers)) {
@@ -133,7 +149,11 @@ validate_tiers <- function(tiers, source_data) {
   }
 
   dups <- tier_names[duplicated(tier_names)]
-  stop_fmt_if(length(dups) > 0, ERR_DUPLICATE_TIER_NAME, names = paste(unique(dups), collapse = ", "))
+  stop_fmt_if(
+    length(dups) > 0,
+    ERR_DUPLICATE_TIER_NAME,
+    names = paste(unique(dups), collapse = ", ")
+  )
 
   all_ids <- as.character(source_data$id)
   n_src <- length(all_ids)

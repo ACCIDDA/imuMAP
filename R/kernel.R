@@ -11,11 +11,11 @@
 #' * `"gaussian"`: `sigma` (1000). Weight `stats::dnorm(d, 0, sigma)`.
 #' * `"cauchy"`: `scale` (1000). Weight `stats::dcauchy(d, 0, scale)`.
 #' * `"uniform"`: no parameters. Weight `1` for every eligible pair.
-#' 
+#'
 #'  Alternatively, accepts any distribution density or decay
 #'   function `f(d, ...)` (e.g. `stats::dnorm`, `stats::dexp`, or function
 #'   factories from packages such as `accessibility`).
-#'   
+#'
 #' @param params Named list of parameters for the decay kernel.
 #'
 #' @return An S3 object of class `imumap_kernel_options`, a list with the
@@ -34,7 +34,14 @@
 #'
 #' @export
 kernel_options <- function(
-  kernel = c("gravity", "exponential", "power", "uniform", "gaussian", "cauchy"),
+  kernel = c(
+    "gravity",
+    "exponential",
+    "power",
+    "uniform",
+    "gaussian",
+    "cauchy"
+  ),
   params = list()
 ) {
   if (is.character(kernel)) {
@@ -71,29 +78,30 @@ kernel_options <- function(
     default_params <- list(scale = 1000.0)
   }
 
-# error if wrong or invalid parameter name entered
+  # error if wrong or invalid parameter name entered
   if (is.character(kernel)) {
     # Every supplied parameter must be named
     stop_fmt_if(
-      length(params) > 0 && (is.null(names(params)) || any(names(params) == "")),
+      length(params) > 0 &&
+        (is.null(names(params)) || any(names(params) == "")),
       ERR_UNNAMED_KERNEL_PARAM
     )
-    
+
     # ...and must belong to this kernel
     bad <- setdiff(names(params), names(default_params))
     stop_fmt_if(
       length(bad) > 0,
       ERR_INVALID_KERNEL_PARAM,
-      bad    = paste(bad, collapse = ", "),
+      bad = paste(bad, collapse = ", "),
       kernel = kernel,
-      valid  = if (length(default_params) > 0) {
+      valid = if (length(default_params) > 0) {
         paste(names(default_params), collapse = ", ")
       } else {
         "<none>"
       }
     )
   }
-  
+
   for (nm in names(default_params)) {
     if (!nm %in% names(params)) {
       params[[nm]] <- default_params[[nm]]

@@ -20,8 +20,9 @@ jobs:
       - name: Setup imuMAP CI environment
         uses: ./.github/actions/setup-imumap
         with:
-          extra-packages: any::covr, any::xml2, any::pkgload, any::roxygen2, any::roxyglobals
+          extra-packages: any::covr, any::xml2, any::pkgload, any::roxygen2, any::roxyglobals, any::testthat, any::withr
           needs: coverage
+          dependencies: 'c("Depends", "Imports", "LinkingTo")'
 
       - name: Run tests with coverage
         run: |

@@ -105,9 +105,8 @@ allocate <- function(
     tot_vec <- setNames(cov_dt$total, cov_dt$id)[src_ids]
     cov_vec[is.na(cov_vec)] <- 0
     tot_vec[is.na(tot_vec)] <- 0
-    # tgt_cov <- as.numeric(Matrix::crossprod(w_mat, cov_vec))
-    
-    tgt_num <- as.numeric(Matrix::crossprod(w_mat, cov_vec*tot_vec))
+
+    tgt_num <- as.numeric(Matrix::crossprod(w_mat, cov_vec * tot_vec))
     tgt_denom <- as.numeric(Matrix::crossprod(w_mat, tot_vec))
     tgt_cov <- ifelse(tgt_denom > 0, tgt_num / tgt_denom, NA_real_)
 
