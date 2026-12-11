@@ -22,7 +22,10 @@ jobs:
         with:
           extra-packages: any::lintr
           needs: lint
-          dependencies: 'FALSE'
+          # setup-r-dependencies prepends Config/Needs types (c(needs, deps)), so
+          # this must be a dependency type, not FALSE. "hard" skips Suggests
+          # (imuGAP) but keeps the Imports lintr needs to load the namespace.
+          dependencies: '"hard"'
           bootstrap-namespace: 'false'
           generate-docs: 'false'
 
