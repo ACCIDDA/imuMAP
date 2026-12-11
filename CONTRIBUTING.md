@@ -267,8 +267,9 @@ conventions: index demos in `demo/00Index`, guard `Suggests`-only packages with
 
 Every pull request triggers GitHub Actions workflows that delegate to `justfile` recipes:
 
-1. **`R-CMD-check`**: Runs `R CMD check --as-cran` across Ubuntu, macOS, and Windows on R
-   release, oldrel, and devel, using shared build artifacts.
+1. **`R-CMD-check`**: Runs `R CMD check --as-cran` using shared build artifacts. Pull
+   requests check R release on Ubuntu, macOS, and Windows; pushes to `main` run the full
+   matrix (release, oldrel, and devel on each OS), with R-devel allowed to fail.
 2. **`lint`**: Runs `just lint`.
 3. **`test-coverage`**: Computes coverage with `covr` and uploads results to Codecov.
 4. **`pkgdown`**: Builds the documentation site and confirms that vignettes compile; deploys to
