@@ -33,3 +33,4 @@ vignettes/figures/*.pdf
 # Vignette render outputs
 vignettes/*.html
 vignettes/*.pdf
+.DS_Store
