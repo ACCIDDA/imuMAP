@@ -25,6 +25,54 @@ ERR_UNASSIGNED_SOURCES <- "{count} source locations were not assigned to any tie
 ERR_OVERLAPPING_TIERS <- "source '{id}' was assigned to multiple tiers"
 ERR_SOLVER_UNAVAILABLE <- "package '{pkg}' is required for method '{method}'"
 
+# Canonicalization: spatial
+ERR_MISSING_ID <- "missing (NA) IDs found in '{name}'"
+ERR_OVERLAPPING_TARGETS <- "{count} pair(s) of target polygons overlap: {pairs}"
+ERR_SOURCE_OUTSIDE_TARGET <- "{count} source location(s) fall outside all target polygons: {ids}"
+ERR_INVALID_GEOMETRY <- "spatial layer '{name}' contains invalid geometries (see sf::st_is_valid()): {ids}"
+
+# Canonicalization: demographics
+ERR_INVALID_DF <- "argument `{arg}` must be a data frame"
+ERR_NON_NUMERIC_COUNT <- "source demographic count must be numeric and non-negative"
+ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
+ERR_NEGATIVE_AGE_GROUP <- "age groups in '{name}' must be non-negative"
+ERR_DUPLICATE_ID_AGE <- "duplicate id/age_group combinations found in '{name}'"
+ERR_UNMATCHED_AGE_GROUP <- "source age group(s) not found in target: {groups}"
+ERR_SOURCE_EXCEEDS_TARGET <- "source counts exceed target population for age group(s): {groups}"
+
+# Canonicalization: warnings
+WARN_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
+WARN_UNUSED_TARGET_AGE_GROUP <- "target age group(s) not present in source: {groups}"
+WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age groups; add rows with population 0 if those groups are truly empty: {ids}"
+WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols}"
+
+# Canonicalization: geography + demography
+ERR_INVALID_GEOGRAPHY <- "argument `{arg}` must be an 'imumap_spatial' object (the output of canonicalize_geography())"
+ERR_INVALID_DEMOGRAPHY <- "argument `{arg}` must be an 'imumap_demography' object (the output of canonicalize_demography())"
+ERR_NO_GEOMETRY <- "'{name}' has no geometry column; it must be an 'sf' object"
+ERR_INVALID_ROLE <- "column 'role' in '{name}' must contain only 'source' and 'target'; found: {values}"
+ERR_EMPTY_ROLE <- "'{name}' has no {role} rows"
+ERR_GEOMETRY_TYPE <- "{role} geometries must be {expected}; found: {found}"
+ERR_ID_MISMATCH <- "{role} IDs differ between geography ({n_geo} IDs) and demography ({n_dem} IDs): {detail}"
+
+#' @title Collapse Values into a Short Display List
+#'
+#' @description Formats values for error messages, truncating long lists.
+#'
+#' @param x Vector of values to display.
+#' @param max_n Maximum number of values to show before truncating.
+#' @return Character scalar, e.g. "'a', 'b', 'c' (and 12 more)".
+#' @keywords internal
+#' @noRd
+fmt_list <- function(x, max_n = 5L) {
+  x <- unique(as.character(x))
+  shown <- paste0("'", utils::head(x, max_n), "'", collapse = ", ")
+  if (length(x) > max_n) {
+    shown <- paste0(shown, " (and ", length(x) - max_n, " more)")
+  }
+  shown
+}
+
 #' @title Format String with Named Variables
 #'
 #' @description Substitutes named variable placeholders in message templates.
