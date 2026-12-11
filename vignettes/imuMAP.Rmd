@@ -224,11 +224,7 @@ ggplot() +
 
 ## 2. Input Canonicalization
 
-`imuMAP` enforces schema requirements on input spatial geometries and demographic tables:
-
-* Both source and target layers must contain a unique `id` column.
-* Coordinate Reference Systems (CRS) must be valid; if source and target CRS differ, `canonicalize_spatial()` automatically re-projects `source` to match `target`.
-* Geometries must be non-empty.
+`imuMAP` enforces schema requirements on input spatial geometries and demographic tables. The input source and target are canonicalized using `canonicalize_geography` for the spatial inputs and `canonicalize_demography` for the demographic data. `canonicalize_geodemo` validates the canonicalized outputs and 
 
 To keep distances in metric units, we transform the target Census Block Groups into the North Carolina State Plane coordinate system (EPSG:32119). `canonicalize_spatial()` then reprojects the school coordinates to match that CRS automatically:
 
@@ -237,17 +233,18 @@ To keep distances in metric units, we transform the target Census Block Groups i
 cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
 
 # Canonicalize spatial objects: verifies schemas and harmonizes CRS
-# canonicalize_spatial() automatically re-projects source to match sink CRS
-spatial_data <- canonicalize_spatial(
-  source = geo_schools_sim,
-  target = cbgs_planar # sink
-)
+# canonicalize_geography() re-projects source to match the target CRS
+geo <- canonicalize_geography(source = geo_schools_sim, target = cbgs_planar)
 
-# Canonicalize demographic population data
 # Use the age band that contains kindergartners (ages 5 to 9)
-demographics <- canonicalize_demographics(
-  populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population)]
-)
+schools_k <- schools_sim |> mutate(count = school_obs$total, age_group = 5)
+cbgs_k <- populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population, age_group = 5)]
+
+# Canonicalize demographic data
+demo <- canonicalize_demography(source_data = schools_k, target_data = cbgs_k)
+
+# Validate canonicalized geography and demography together
+geodemo <- canonicalize_geodemo(geo, demo)
 ```
 
 ---
