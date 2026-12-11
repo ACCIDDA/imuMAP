@@ -232,43 +232,19 @@ To keep distances in metric units, we transform the target Census Block Groups i
 # Transform target units to a metric projected CRS (EPSG:32119, NAD83 / NC State Plane)
 cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
 
-<<<<<<< HEAD
 # Canonicalize spatial objects: verifies schemas and harmonizes CRS
-# canonicalize_spatial() automatically re-projects source to match sink CRS
-spatial_data <- canonicalize_spatial(
-  source = geo_schools_sim,
-  target = cbgs_planar # sink
-)
+# canonicalize_geography() re-projects source to match the target CRS
+geo <- canonicalize_geography(source = geo_schools_sim, target = cbgs_planar)
 
-# Canonicalize demographic population data
 # Use the age band that contains kindergartners (ages 5 to 9)
-demographics <- canonicalize_demographics(
-  populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population)]
-)
-=======
-# Canonicalize spatial objects
-geo <- canonicalize_geography(source = geo_schools_sim, target = cbgs_planar) #cbgs_geo
+schools_k <- schools_sim |> mutate(count = school_obs$total, age_group = 5)
+cbgs_k <- populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population, age_group = 5)]
 
-# example "correct" data set up for canonicalize_demography
-schools_sim_eg <- schools_sim |> mutate(count = school_obs$total, age_group = 5)
-cbgs_demographics_eg <- cbgs_demographics |> mutate(age_group = 5)
+# Canonicalize demographic data
+demo <- canonicalize_demography(source_data = schools_k, target_data = cbgs_k)
 
-# Canonicalize deomgraphic data
-demo <- canonicalize_demography(source = schools_sim_eg, target = cbgs_demographics_eg)
-
-# Validate canonicalized geography and demography data
+# Validate canonicalized geography and demography together
 geodemo <- canonicalize_geodemo(geo, demo)
-
-# # Canonicalize spatial objects: verifies schemas and harmonizes CRS
-# # canonicalize_spatial() automatically re-projects source to match sink CRS
-# spatial_data <- canonicalize_spatial(
-#   source = geo_schools_sim,
-#   target   = cbgs_planar # sink
-# )
-# 
-# # Canonicalize demographic population data
-# demographics <- canonicalize_demographics(cbgs_demographics)
->>>>>>> d631235 (updated canonicalization functions)
 ```
 
 ---
