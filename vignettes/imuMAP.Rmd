@@ -24,9 +24,15 @@ knitr::opts_chunk$set(
 
 ## Overview
 
-`imuMAP` (*Immunity: Mapping, Aggregation, and Projection*) gives researchers a practical way to work with population prevalence data across geographic scales. We designed the tool to re-project [`imuGAP`](...) immunity estimates from one spatial arrangement to another, such as schools (a population at a point) to Census Block Groups (a population across a polygonal area). However, the `imuMAP` functions work with any source of estimates as long as you can format those estimates in the required format.
+The vaccination coverage data you have likely does not match the geography you need. Tools like [`imuGAP`](https://accidda.github.io/imuGAP) can make a unified story out of disparate data like schools versus county versus state-wide surveillance streams, but the relevant response work might best target a different map entirely, like zip codes or census block groups.
 
-This vignette walks through an end-to-end re-projection workflow. We demonstrate the workflow using mock spatial data combined with the example estimate data included with `imuGAP`. The demonstration reproduces a common public health scenario: you have point-level surveillance data, such as vaccination coverage based on school enrollment, but want to think about those estimates distributed across a map, e.g. across Census Block Groups.
+`imuMAP` (*Immunity: Mapping, Aggregation, and Projection*) addresses this mismatch. Provide the source coverage you have, by its natural where and who, as well the target geography and population groups you want. `imuMAP` reprojects coverage from your source to target. With `imuMAP` you can:
+
+1. **Re-project coverage onto compatible geography.** For example, spread school-level estimates onto census block groups or any other containing geographical divisions
+2. **Respect how people connect to places.** For example, you can restrict distribution to known boundaries (e.g. school districts), or apply distance-weighting (e.g. likely willingness to travel to private schools).
+3. **Weight by who lives where.** Allocation respects the density data you provide.
+
+This vignette walks through an end-to-end re-projection, from school-level `imuGAP` estimates to a coverage map of census block groups. The example uses synthetic school locations and real census geometry, so you can run every step. We designed `imuMAP` to consume `imuGAP` outputs directly, however the functions accept coverage from any source once you shape inputs as described below.
 
 ---
 
@@ -154,7 +160,6 @@ The simulated school and county coverage data (i.e., the source data) can be vis
 [CREATE INSET PLOT OF DATA SUMMARY FOR ONE SCHOOL]
 
 ```{r mapping_data, eval = has_predictions}
-
 library(ggplot2)
 library(scales)
 
@@ -169,22 +174,24 @@ counties_sf <- sf::st_sf(
 # Join school coverage onto the school locations
 schools_geom <- merge(geo_schools_sim, schools_sim, by = "id", all.x = TRUE)
 
-piyg <- c("#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
-          "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152")
+piyg <- c(
+  "#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
+  "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"
+)
 
 all_cov <- c(counties_sf$coverage, schools_geom$coverage)
-lo  <- min(all_cov, na.rm = TRUE)
+lo <- min(all_cov, na.rm = TRUE)
 mid <- 0.95
-hi  <- plogis(2 * qlogis(mid) - qlogis(lo))     # mirror of lo around 95% on the logit scale
+hi <- plogis(2 * qlogis(mid) - qlogis(lo)) # mirror of lo around 95% on the logit scale
 
 scale_cov <- scale_fill_gradientn(
-  colours = rev(piyg),                          # cream lands at 95% automatically
-  limits  = c(lo, hi), trans = "logit",
-  oob     = function(x, range) scales::squish(x, range, only.finite = FALSE),
-  breaks  = c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99),
-  labels  = scales::label_percent(accuracy = 0.1),
-  name    = "Coverage",
-  guide   = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
+  colours = rev(piyg), # cream lands at 95% automatically
+  limits = c(lo, hi), trans = "logit",
+  oob = function(x, range) scales::squish(x, range, only.finite = FALSE),
+  breaks = c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99),
+  labels = scales::label_percent(accuracy = 0.1),
+  name = "Coverage",
+  guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
 
 ggplot() +
@@ -196,8 +203,10 @@ ggplot() +
     color = "black", linewidth = 0.4, alpha = 0.90
   ) +
   scale_cov +
-  geom_sf(data = schools_geom, aes(fill = coverage),
-          shape = 21, size = 4, color = "black", stroke = 0.8) +
+  geom_sf(
+    data = schools_geom, aes(fill = coverage),
+    shape = 21, size = 4, color = "black", stroke = 0.8
+  ) +
   theme_void()
 
 # Map school coverage data and location within CBGs
@@ -210,7 +219,6 @@ ggplot() +
 #   theme_void()
 
 # inset
-
 ```
 ---
 
@@ -232,7 +240,7 @@ cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
 # canonicalize_spatial() automatically re-projects source to match sink CRS
 spatial_data <- canonicalize_spatial(
   source = geo_schools_sim,
-  target   = cbgs_planar # sink
+  target = cbgs_planar # sink
 )
 
 # Canonicalize demographic population data
@@ -266,8 +274,8 @@ rule_priv <- eligibility_rule(
 
 # Compute pairwise distance matrix applying both eligibility rules
 dist_mat <- calc_distance_matrix(
-  source      = spatial_data$source,
-  target        = spatial_data$target, # the sink
+  source = spatial_data$source,
+  target = spatial_data$target, # the sink
   eligibility = eligibility_rules(rule_pub, rule_priv)
 )
 
@@ -291,10 +299,10 @@ decay_kernel <- kernel_options(
 
 # Calculate normalized allocation weights matrix W
 alloc_weights <- calc_allocation_weights(
-  dist_matrix    = dist_mat,
-  target_pop       = demographics, # sink_pop
+  dist_matrix = dist_mat,
+  target_pop = demographics, # sink_pop
   kernel_options = decay_kernel,
-  normalize      = TRUE
+  normalize = TRUE
 )
 
 alloc_weights
@@ -339,7 +347,6 @@ head(cbg_counts)
 Next, we project coverage using the modeled latent immune coverage estimates from `imuGAP::predict_sim`. We extract the model's posterior mean coverage for kindergarteners at each school:
 
 ```{r allocate_model_summary, eval = has_predictions}
-
 pred_sum <- summary(imuGAP::predict_sim)
 
 school_modeled <- pred_sum[
@@ -401,24 +408,23 @@ head(cbg_post_summary)
 We merge the re-projected coverage estimates back onto the target Census Block Group polygons so we can visualize the continuous spatial distribution of vaccine coverage:
 
 ```{r map_projected_coverage, eval = has_predictions}
-
 # Join allocated coverage to planar CBG polygons
 cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id")
 
 # Shared limits for all three layers, so the county and CBG maps use the same scale
 all_cov <- c(cbg_map$coverage, schools_geom$coverage)
-lo  <- min(all_cov, na.rm = TRUE)
+lo <- min(all_cov, na.rm = TRUE)
 mid <- 0.95
-hi  <- plogis(2 * qlogis(mid) - qlogis(lo))     # mirror of lo around 95% on the logit scale
+hi <- plogis(2 * qlogis(mid) - qlogis(lo)) # mirror of lo around 95% on the logit scale
 
 scale_cov <- scale_fill_gradientn(
-  colours = rev(piyg),                          # cream lands at 95% automatically
-  limits  = c(lo, hi), trans = "logit",
-  oob     = function(x, range) scales::squish(x, range, only.finite = FALSE),
-  breaks  = c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99),
-  labels  = scales::label_percent(accuracy = 0.1),
-  name    = "Coverage",
-  guide   = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
+  colours = rev(piyg), # cream lands at 95% automatically
+  limits = c(lo, hi), trans = "logit",
+  oob = function(x, range) scales::squish(x, range, only.finite = FALSE),
+  breaks = c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99),
+  labels = scales::label_percent(accuracy = 0.1),
+  name = "Coverage",
+  guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
 
 # 2. Plot CBGs without borders, then overlay county borders w/ county and school coverage
@@ -432,16 +438,20 @@ ggplot() +
   ) +
   # scale_fill_viridis_c(option = "inferno", begin = 0.3, end = 0.9, direction = -1) +
   scale_cov +
-  geom_sf(data = schools_geom, aes(fill = coverage),
-          shape = 21, size = 4, color = "black", stroke = 0.8) +
+  geom_sf(
+    data = schools_geom, aes(fill = coverage),
+    shape = 21, size = 4, color = "black", stroke = 0.8
+  ) +
   theme_void()
 
 # Map of CBGs with school and projected CBG coverage
 ggplot() +
   geom_sf(data = cbg_map, aes(fill = coverage), alpha = 0.90) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
-  geom_sf(data = schools_geom, aes(fill = coverage),
-          shape = 21, size = 4, color = "black", stroke = 0.8) +
+  geom_sf(
+    data = schools_geom, aes(fill = coverage),
+    shape = 21, size = 4, color = "black", stroke = 0.8
+  ) +
   scale_cov +
   theme_void()
 # ggplot() + geom_sf(data = counties_data, aes(fill = coverage), alpha = 0.90) +
@@ -449,7 +459,6 @@ ggplot() +
 #   geom_sf(data = geo_schools_sim, aes(fill = coverage),
 #           shape = 21, size = 4, color = "black", stroke = 0.8) +
 #   theme_void()
-
 ```
 [REDO THE FOLLOWING WITH GGPLOT]
 ```{r map_coverage, eval = has_predictions, fig.cap = "Re-projected Kindergarten MMR2 Vaccine Coverage across Census Block Groups, with source school locations overlaid."}
@@ -477,10 +486,14 @@ make_breaks <- function(x, n = 8, bounds = c(0, 1)) {
 plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
                          bounds = c(0, 1)) {
   brks <- make_breaks(cbg_map[[var]], n, bounds)
-  plot(cbg_map[var], main = main, key.pos = 4, breaks = brks,
-       pal = sf::sf.colors, reset = FALSE)
-  plot(sf::st_geometry(schools), pch = 21, bg = "white", col = "black",
-       cex = 1.1, add = TRUE)
+  plot(cbg_map[var],
+    main = main, key.pos = 4, breaks = brks,
+    pal = sf::sf.colors, reset = FALSE
+  )
+  plot(sf::st_geometry(schools),
+    pch = 21, bg = "white", col = "black",
+    cex = 1.1, add = TRUE
+  )
   invisible(brks)
 }
 
@@ -490,8 +503,9 @@ plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
 
 # Unvaccinated children (a count)
 plot_cbg_map(cbg_map, "unvaccinated", spatial_data$source,
-             main = "Unvaccinated Children by Census Block Group",
-             bounds = c(0, Inf))
+  main = "Unvaccinated Children by Census Block Group",
+  bounds = c(0, Inf)
+)
 ```
 
 ### Coverage Distribution Summary
