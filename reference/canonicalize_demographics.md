@@ -1,7 +1,7 @@
-# Canonicalize Sink Demographic Data
+# Canonicalize Target Demographic Data
 
 Validates required schema columns (`id`, `population`, and optional
-`age_group`) for sink demographic distributions.
+`age_group`) for target demographic distributions.
 
 ## Usage
 
@@ -13,7 +13,7 @@ canonicalize_demographics(data)
 
 - data:
 
-  A `data.frame` or `data.table` containing sink population counts.
+  A `data.frame` or `data.table` containing target population counts.
 
 ## Value
 

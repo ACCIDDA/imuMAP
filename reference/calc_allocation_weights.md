@@ -1,15 +1,15 @@
 # Calculate Spatial Allocation Weights Matrix
 
-Combines pairwise spatial distances, sink population counts, and
+Combines pairwise spatial distances, target population counts, and
 distance decay kernels into an allocation weights matrix mapping sources
-to sinks.
+to targets.
 
 ## Usage
 
 ``` r
 calc_allocation_weights(
   dist_matrix,
-  sink_pop = NULL,
+  target_pop = NULL,
   kernel_options = imuMAP::kernel_options("gravity"),
   normalize = TRUE,
   sparse = TRUE
@@ -23,16 +23,17 @@ calc_allocation_weights(
   An `imumap_dist_matrix` object created by
   [`calc_distance_matrix()`](https://accidda.github.io/imuMAP/reference/calc_distance_matrix.md).
 
-- sink_pop:
+- target_pop:
 
-  Optional `data.frame` or `imumap_demographics` object containing sink
-  demographic population counts (must include `id` and `population`).
+  Optional `data.frame` or `imumap_demographics` object containing
+  target demographic population counts (must include `id` and
+  `population`).
 
 - kernel_options:
 
   An `imumap_kernel_options` object, or a list of
-  `imumap_kernel_options` objects. Defaults to
-  `kernel_options("gravity")`.
+  `imumap_kernel_options` objects (if different source ids are assigned
+  different kernels). Defaults to `kernel_options("gravity")`.
 
 - normalize:
 
@@ -53,8 +54,17 @@ An S3 object of class `imumap_weights`.
 ``` r
 pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
 src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-snk_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-snk <- sf::st_sf(id = c("c1", "c2"), geometry = snk_pts)
-dmat <- calc_distance_matrix(src, snk)
-w <- calc_allocation_weights(dmat)
+tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
+tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
+dmat <- calc_distance_matrix(src, tgt)
+w <- calc_allocation_weights(dmat) # uses default single gravity kernel
+
+# Use a list of kernel options, matched to source ids by regular expression
+w <- calc_allocation_weights(
+  dist_matrix = dmat,
+  kernel_options = list(
+    "." = kernel_options("power", list(power = 2)), # all sources
+    "^s2$" = kernel_options("uniform") # source s2
+  )
+)
 ```

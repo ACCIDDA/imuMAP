@@ -4,14 +4,16 @@
 <url><loc>https://accidda.github.io/imuMAP/CONTRIBUTING.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/LICENSE-text.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/LICENSE.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/articles/imuMAP.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/articles/index.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/articles/spatial-allocation.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/authors.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/index.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/news/index.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/allocate.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/allocation_tier.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/calc_allocation_weights.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/calc_distance_matrix.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/calc_iterative_weights.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_demographics.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_spatial.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/dim.imumap_dist_matrix.html</loc></url>
@@ -22,10 +24,17 @@
 <url><loc>https://accidda.github.io/imuMAP/reference/index.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/install_cli.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/kernel_options.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/nc_cbgs.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/nc_demographics.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/nc_schools.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_allocation_tier.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_dist_matrix.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_eligibility_rule.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_iterative_weights.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_kernel_options.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_options.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_weights.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/print.summary_imumap_iterative_weights.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/summary.imumap_iterative_weights.html</loc></url>
 </urlset>
 

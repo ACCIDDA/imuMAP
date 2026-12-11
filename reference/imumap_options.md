@@ -23,12 +23,12 @@ imumap_options(
 
 - zero_pop_handling:
 
-  Character. Strategy for handling sink units with 0 population:
+  Character. Strategy for handling target units with 0 population:
   `"distribute_evenly"`, `"ignore"`, or `"error"`.
 
 - tie_breaking:
 
-  Character. Strategy for equidistant source-sink ties.
+  Character. Strategy for equidistant source-target ties.
 
 - sparse:
 

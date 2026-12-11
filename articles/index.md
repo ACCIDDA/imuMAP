@@ -2,5 +2,5 @@
 
 ### All vignettes
 
-- [Spatial Allocation and Re-projection
-  Workflow](https://accidda.github.io/imuMAP/articles/spatial-allocation.md):
+- [Getting Started: Typical
+  Workflow](https://accidda.github.io/imuMAP/articles/imuMAP.md):

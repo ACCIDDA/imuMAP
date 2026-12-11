@@ -1,7 +1,7 @@
 # Re-project / Allocate Coverage Estimates Across Spatial Units
 
 Projects source-level coverage data (or Bayesian posterior draws) across
-target spatial units (sinks) using pre-computed allocation weights.
+target spatial units using pre-computed allocation weights.
 
 ## Usage
 
@@ -26,7 +26,9 @@ allocate(
 - weights:
 
   An `imumap_weights` object created by
-  [`calc_allocation_weights()`](https://accidda.github.io/imuMAP/reference/calc_allocation_weights.md).
+  [`calc_allocation_weights()`](https://accidda.github.io/imuMAP/reference/calc_allocation_weights.md)
+  or
+  [`calc_iterative_weights()`](https://accidda.github.io/imuMAP/reference/calc_iterative_weights.md).
 
 - age_alignment:
 
@@ -43,16 +45,16 @@ allocate(
 
 ## Value
 
-A tidy `data.table` with allocated estimates by sink `id`.
+A tidy `data.table` with allocated estimates by target `id`.
 
 ## Examples
 
 ``` r
 pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
 src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-snk_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-snk <- sf::st_sf(id = c("c1", "c2"), geometry = snk_pts)
-dmat <- calc_distance_matrix(src, snk)
+tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
+tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
+dmat <- calc_distance_matrix(src, tgt)
 w <- calc_allocation_weights(dmat)
 cov_data <- data.frame(id = c("s1", "s2"), vaccinated = c(80, 95), total = c(100, 100))
 res <- allocate(cov_data, w)

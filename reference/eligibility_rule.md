@@ -1,6 +1,6 @@
 # Define Spatial Eligibility Rule
 
-Constructs an eligibility rule partitioning how sources map to sinks
+Constructs an eligibility rule partitioning how sources map to targets
 based on spatial or metadata attributes (e.g. school type, district
 containment, or subset-specific distance cutoffs).
 
@@ -11,7 +11,7 @@ eligibility_rule(
   source_filter = NULL,
   match_cols = NULL,
   max_distance = Inf,
-  sink_filter = NULL,
+  target_filter = NULL,
   predicate = NULL
 )
 ```
@@ -28,22 +28,22 @@ eligibility_rule(
 - match_cols:
 
   Character vector of metadata column names that must match identically
-  between source and sink units (e.g. `"district_id"`).
+  between source and target units (e.g. `"district_id"`).
 
 - max_distance:
 
   Numeric. Maximum distance cutoff specific to this rule. Defaults to
   `Inf`.
 
-- sink_filter:
+- target_filter:
 
-  Optional named list, logical vector, or function `f(sink)` restricting
-  eligible sink units.
+  Optional named list, logical vector, or function `f(target)`
+  restricting eligible target units.
 
 - predicate:
 
-  Optional function `f(source_sub, sink_sub)` returning a logical matrix
-  for matching source and sink subsets.
+  Optional function `f(source_sub, target_sub)` returning a logical
+  matrix for matching source and target subsets.
 
 ## Value
 
