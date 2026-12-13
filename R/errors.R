@@ -5,7 +5,6 @@ ERR_MISSING_COLUMN <- "expected column '{col}' in '{name}'"
 ERR_EMPTY_GEOMETRY <- "spatial layer '{name}' contains empty or NA geometries"
 ERR_DUPLICATE_ID <- "duplicate IDs found in '{name}'"
 ERR_INVALID_CRS <- "spatial layer '{name}' must have a valid CRS"
-ERR_INVALID_DIST_MATRIX <- "argument `{arg}` must be an 'imumap_dist_matrix' object"
 ERR_INVALID_KERNEL <- "unknown decay kernel '{kernel}'; must be one of: {valid}"
 ERR_INVALID_KERNEL_OPTIONS <- "argument `{arg}` must be an 'imumap_kernel_options' object"
 ERR_INVALID_KERNEL_PARAM <- paste0(
@@ -15,7 +14,6 @@ ERR_INVALID_KERNEL_PARAM <- paste0(
 ERR_UNNAMED_KERNEL_PARAM <- "all kernel parameters must be named"
 ERR_INVALID_WEIGHTS <- "argument `{arg}` must be an 'imumap_weights' object"
 ERR_NON_NUMERIC_POP <- "target demographic population must be numeric and non-negative"
-ERR_MISMATCH_TARGET_IDS <- "target demographic IDs do not match distance matrix target IDs"
 ERR_INVALID_ALIGNMENT <- "unknown age alignment method '{method}'"
 ERR_MISSING_COVERAGE_COL <- "expected column '{col}' in coverage data"
 ERR_TIER_MISSING_NAME <- "allocation tier must have a non-empty 'name'"
@@ -48,6 +46,10 @@ WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols}"
 
 # Canonicalization: geography + demography
 ERR_INVALID_GEOGRAPHY <- "argument `{arg}` must be an 'imumap_spatial' object (the output of canonicalize_geography())"
+ERR_INVALID_GEODEMO <- paste(
+  "argument `{arg}` must be an 'imumap_geodemo' object",
+  "(the output of canonicalize_geodemo())"
+)
 ERR_INVALID_DEMOGRAPHY <- "argument `{arg}` must be an 'imumap_demography' object (the output of canonicalize_demography())"
 ERR_NO_GEOMETRY <- "'{name}' has no geometry column; it must be an 'sf' object"
 ERR_INVALID_ROLE <- "column 'role' in '{name}' must contain only 'source' and 'target'; found: {values}"

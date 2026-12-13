@@ -524,3 +524,66 @@ canonicalize_geodemo <- function(geography, demography) {
   )
 }
 
+#' @title Split a Canonicalized Geodemo into Solver Inputs
+#'
+#' @description Unpacks an `imumap_geodemo` into separate source and target
+#'   layers and per-ID population vectors. Relies on the invariants that
+#'   [canonicalize_geodemo()] guarantees and does not re-validate.
+#'
+#'   Each layer keeps `id`, the geometry, and the attribute columns that have
+#'   at least one non-missing value for that role, so columns that
+#'   [canonicalize_geography()] filled with `NA` for the other role drop out.
+#'   Populations sum over the age groups present in the source data: source
+#'   `count` per source ID and target `population` per target ID.
+#'
+#' @param geodemo an `imumap_geodemo` object from [canonicalize_geodemo()].
+#'
+#' @return a list with elements:
+#'   - `source`: an `sf` object of source rows, in geography order.
+#'   - `target`: an `sf` object of target rows, in geography order.
+#'   - `source_count`: a named numeric vector of source counts, aligned to
+#'     `source$id`.
+#'   - `target_population`: a named numeric vector of target populations,
+#'     aligned to `target$id` (`0` for targets without a matching row).
+#'
+#' @keywords internal
+#' @noRd
+#' @autoglobal
+split_geodemo <- function(geodemo) {
+  geo <- geodemo$geography
+  dem <- geodemo$demography
+
+  layer <- function(r) {
+    x <- geo[geo$role == r, ]
+    class(x) <- setdiff(class(x), "imumap_spatial")
+    attrs <- sf::st_drop_geometry(x)
+    has_values <- vapply(attrs, function(col) !all(is.na(col)), logical(1))
+    keep <- setdiff(union("id", names(attrs)[has_values]), "role")
+    x <- x[, keep]
+    row.names(x) <- NULL
+    x
+  }
+  src <- layer("source")
+  tgt <- layer("target")
+
+  src_ages <- unique(dem[role == "source", age_group])
+  src_count <- dem[role == "source", .(n = sum(count, na.rm = TRUE)), by = id]
+  tgt_pop <- dem[
+    role == "target" & age_group %in% src_ages,
+    .(n = sum(population, na.rm = TRUE)),
+    by = id
+  ]
+
+  aligned <- function(totals, ids) {
+    v <- stats::setNames(totals$n, totals$id)[ids]
+    v[is.na(v)] <- 0
+    stats::setNames(v, ids)
+  }
+
+  list(
+    source = src,
+    target = tgt,
+    source_count = aligned(src_count, src$id),
+    target_population = aligned(tgt_pop, tgt$id)
+  )
+}

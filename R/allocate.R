@@ -16,12 +16,23 @@
 #' @return A tidy `data.table` with allocated estimates by target `id`.
 #'
 #' @examples
-#' pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
-#' src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-#' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-#' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
-#' dmat <- calc_distance_matrix(src, tgt)
-#' w <- calc_allocation_weights(dmat)
+#' square <- function(x0, y0, x1, y1) {
+#'   sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0))))
+#' }
+#' src <- sf::st_sf(
+#'   id = c("s1", "s2"),
+#'   geometry = sf::st_sfc(sf::st_point(c(1, 1)), sf::st_point(c(3, 1)), crs = 3857)
+#' )
+#' tgt <- sf::st_sf(
+#'   id = c("c1", "c2"),
+#'   geometry = sf::st_sfc(square(0, 0, 2, 2), square(2, 0, 4, 2), crs = 3857)
+#' )
+#' dem <- canonicalize_demography(
+#'   data.frame(id = c("s1", "s2"), age_group = 5, count = 100, coverage = c(0.8, 0.95)),
+#'   data.frame(id = c("c1", "c2"), age_group = 5, population = c(150, 150))
+#' )
+#' gd <- canonicalize_geodemo(canonicalize_geography(src, tgt), dem)
+#' w <- calc_allocation_weights(gd)
 #' cov_data <- data.frame(id = c("s1", "s2"), vaccinated = c(80, 95), total = c(100, 100))
 #' res <- allocate(cov_data, w)
 #'

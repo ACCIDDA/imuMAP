@@ -1,39 +1,28 @@
 test_that("calc_iterative_weights decrements residual capacity across tiers", {
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 0)),
-    crs = 3857
-  )
-  src <- sf::st_sf(
-    id = c("pub_1", "priv_1"),
-    school_type = c("Public", "Private"),
-    district = c("d1", "none"),
-    geometry = pts_src
-  )
-
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(0, 1)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(
-    id = c("c1", "c2"),
-    district = c("d1", "d2"),
-    geometry = pts_tgt
+  # Both schools sit on the shared edge of c1 and c2, equidistant from both
+  gd <- make_geodemo(
+    points_sf(
+      c("pub_1", "priv_1"),
+      x = c(0, 0),
+      y = c(0, 0),
+      school_type = c("Public", "Private"),
+      district = c("d1", "none")
+    ),
+    squares_sf(
+      c("c1", "c2"),
+      cx = c(-1, 1),
+      cy = c(0, 0),
+      district = c("d1", "d2")
+    ),
+    src_count = c(80, 60),
+    tgt_pop = c(100, 100)
   )
 
-  # Distance matrix: equidistant to both targets
-  dmat <- calc_distance_matrix(src, tgt)
-
-  src_pop <- data.frame(id = c("pub_1", "priv_1"), population = c(80, 60))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
-
-  # Tier 1: Public school restricted to district d1 (only c1)
+  # Public school restricted to its own district (only c1)
   r_pub <- eligibility_rule(
     source_filter = list(school_type = "Public"),
     match_cols = "district"
   )
-  dmat_elig <- calc_distance_matrix(src, tgt, eligibility = r_pub)
 
   t1 <- allocation_tier(
     "public",
@@ -46,13 +35,7 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
     kernel_options = kernel_options("uniform")
   )
 
-  res <- calc_iterative_weights(
-    dist_matrix = dmat_elig,
-    source_pop = src_pop,
-    target_pop = tgt_pop,
-    tiers = list(t1, t2),
-    source_data = src
-  )
+  res <- calc_iterative_weights(gd, list(t1, t2), eligibility = r_pub)
 
   expect_s3_class(res, "imumap_iterative_weights")
   expect_s3_class(res, "imumap_weights")
@@ -80,30 +63,17 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
 test_that("calc_iterative_weights supports optimal transport solver", {
   skip_if_not_installed("transport")
 
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(10, 0)),
-    crs = 3857
+  gd <- make_geodemo(
+    points_sf(
+      c("s1", "s2"),
+      x = c(0, 10),
+      y = c(0, 0),
+      type = c("pub", "priv")
+    ),
+    squares_sf(c("c1", "c2"), cx = c(0, 10), cy = c(0, 0)),
+    src_count = c(50, 40),
+    tgt_pop = c(100, 100)
   )
-  src <- sf::st_sf(
-    id = c("s1", "s2"),
-    type = c("pub", "priv"),
-    geometry = pts_src
-  )
-
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(10, 1)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(
-    id = c("c1", "c2"),
-    geometry = pts_tgt
-  )
-
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = c("s1", "s2"), population = c(50, 40))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
 
   t1 <- allocation_tier(
     "pub",
@@ -116,13 +86,7 @@ test_that("calc_iterative_weights supports optimal transport solver", {
     method = "transport"
   )
 
-  res <- calc_iterative_weights(
-    dist_matrix = dmat,
-    source_pop = src_pop,
-    target_pop = tgt_pop,
-    tiers = list(t1, t2),
-    source_data = src
-  )
+  res <- calc_iterative_weights(gd, list(t1, t2))
 
   expect_s3_class(res, "imumap_iterative_weights")
   expect_equal(as.numeric(Matrix::rowSums(res$weights)), c(1, 1))
@@ -133,33 +97,17 @@ test_that("calc_iterative_weights supports optimal transport solver", {
 })
 
 test_that("calc_iterative_weights works with downstream allocate()", {
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 0)),
-    crs = 3857
+  gd <- make_geodemo(
+    points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 0), type = c("a", "b")),
+    squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0.5, 3)),
+    src_count = c(100, 100),
+    tgt_pop = c(200, 200)
   )
-  src <- sf::st_sf(id = c("s1", "s2"), type = c("a", "b"), geometry = pts_src)
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(0, 2)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(id = c("c1", "c2"), geometry = pts_tgt)
-
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = c("s1", "s2"), population = c(100, 100))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(200, 200))
 
   t1 <- allocation_tier("t1", source_filter = list(type = "a"))
   t2 <- allocation_tier("t2", source_filter = list(type = "b"))
 
-  w <- calc_iterative_weights(
-    dmat,
-    src_pop,
-    tgt_pop,
-    list(t1, t2),
-    source_data = src
-  )
+  w <- calc_iterative_weights(gd, list(t1, t2))
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
@@ -174,22 +122,24 @@ test_that("calc_iterative_weights works with downstream allocate()", {
   expect_equal(sum(res_alloc$total), 200)
 })
 
+test_that("calc_iterative_weights requires a canonicalized geodemo", {
+  t1 <- allocation_tier("t1")
+  expect_error(
+    calc_iterative_weights(list(), list(t1)),
+    "argument `geodemo` must be an 'imumap_geodemo' object"
+  )
+})
+
 test_that("print and summary methods for iterative weights produce formatted output", {
-  pts <- sf::st_sfc(sf::st_point(c(0, 0)), crs = 3857)
-  src <- sf::st_sf(id = "s1", type = "a", geometry = pts)
-  tgt <- sf::st_sf(id = "c1", geometry = pts)
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = "s1", population = 50)
-  tgt_pop <- data.frame(id = "c1", population = 100)
+  gd <- make_geodemo(
+    points_sf("s1", x = 0, y = 0, type = "a"),
+    squares_sf("c1", cx = 0, cy = 0),
+    src_count = 50,
+    tgt_pop = 100
+  )
 
   t1 <- allocation_tier("tier_one", source_filter = list(type = "a"))
-  w <- calc_iterative_weights(
-    dmat,
-    src_pop,
-    tgt_pop,
-    list(t1),
-    source_data = src
-  )
+  w <- calc_iterative_weights(gd, list(t1))
 
   out_print <- capture.output(print(w))
   expect_true(any(grepl("<imumap_iterative_weights>", out_print)))

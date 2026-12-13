@@ -262,14 +262,14 @@ geodemo <- canonicalize_geodemo(geo, demo)
 
 ---
 
-## 3. Pairwise Distances and Institutional Eligibility
+## 3. Institutional Eligibility
 
-The pairwise distances between schools and Census Block Groups remain stable across estimation scenarios, so we can reuse them efficiently. `calc_distance_matrix()` computes those distances and applies the institutional eligibility filters:
+Schools draw students under different constraints depending on their type. You can express these constraints as eligibility rules:
 
 1. **Public schools**: Students are typically constrained to reside within the school's local school district / home county (`match_cols = "county"`).
 2. **Private and Charter schools**: Students can attend from across county boundaries up to a maximum commuting threshold (e.g., 40 km).
 
-```{r distance_matrix}
+```{r eligibility_rules}
 # Rule 1: Public schools restricted to CBGs within the same county
 rule_pub <- eligibility_rule(
   source_filter = list(school_type = "Public"),
@@ -281,26 +281,17 @@ rule_priv <- eligibility_rule(
   source_filter = list(school_type = c("Private", "Charter")),
   max_distance  = 40000
 )
-
-# Compute pairwise distance matrix applying both eligibility rules
-dist_mat <- calc_distance_matrix(
-  source = spatial_data$source,
-  target = spatial_data$target, # the sink
-  eligibility = eligibility_rules(rule_pub, rule_priv)
-)
-
-dist_mat
 ```
 
 ---
 
 ## 4. Distance Decay Kernels & Allocation Weights
 
-We model the probability that a child in a Census Block Group attends a given school with a distance-decay kernel weighted by the destination CBG's population.
+We model the probability that a child in a Census Block Group attends a given school with a distance-decay kernel weighted by the destination CBG's population. `calc_allocation_weights()` measures the distance from each school to each CBG centroid, in the metric CRS that `canonicalize_geography()` harmonized, and sets the weight to zero for every pair the eligibility rules exclude.
 
 Here, we define a gravity/power decay kernel ($w_{ij} \propto d_{ij}^{-\beta}$):
 
-```{r allocation_weights}
+```{r allocation_weights, eval = has_predictions}
 # Configure power decay kernel with beta = 2.0
 decay_kernel <- kernel_options(
   kernel = "power",
@@ -309,16 +300,16 @@ decay_kernel <- kernel_options(
 
 # Calculate normalized allocation weights matrix W
 alloc_weights <- calc_allocation_weights(
-  dist_matrix = dist_mat,
-  target_pop = demographics, # sink_pop
+  geodemo,
   kernel_options = decay_kernel,
+  eligibility = eligibility_rules(rule_pub, rule_priv),
   normalize = TRUE
 )
 
 alloc_weights
 ```
 
-Each row in the resulting weights matrix represents a school, and each column represents a Census Block Group. Because `normalize = TRUE`, each row sums to 1.0, which keeps total student enrollment conserved when we allocate across CBGs.
+The weights depend only on geography, populations, and the kernel, so you can reuse them across every coverage scenario below. Each row in the resulting weights matrix represents a school, and each column represents a Census Block Group. Because `normalize = TRUE`, each row sums to 1.0, which keeps total student enrollment conserved when we allocate across CBGs.
 
 ---
 
@@ -330,7 +321,7 @@ Once the allocation weights are in place, we project coverage estimates from `im
 
 We first project coverage estimates using kindergarten reported observations from `imuGAP::observations_sim` (cohort 28) as an example scenario of spatial projections performed with known data:
 
-```{r allocate_counts, eval = has_observations}
+```{r allocate_counts, eval = has_predictions}
 # Filter observations for the latest kindergarten cohort (age 5, dose 2)
 obs_latest <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5
@@ -475,7 +466,7 @@ ggplot() +
 # Make plots of number of unvaccinated kids
 
 # 1. Counts of children per CBG from projected coverage and known population
-cbg_kids <- merge(cbg_modeled, demographics[, .(id, population)], by = "id")
+cbg_kids <- merge(cbg_modeled, cbgs_k[, .(id, population)], by = "id")
 cbg_kids[, `:=`(
   vaccinated   = population * coverage,
   unvaccinated = population * (1 - coverage)
@@ -508,11 +499,11 @@ plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
 }
 
 # # Coverage (a proportion)
-# plot_cbg_map(cbg_map, "coverage", spatial_data$source,
+# plot_cbg_map(cbg_map, "coverage", geo[geo$role == "source", ],
 #              main = "Projected Vaccine Coverage by Census Block Group")
 
 # Unvaccinated children (a count)
-plot_cbg_map(cbg_map, "unvaccinated", spatial_data$source,
+plot_cbg_map(cbg_map, "unvaccinated", geo[geo$role == "source", ],
   main = "Unvaccinated Children by Census Block Group",
   bounds = c(0, Inf)
 )

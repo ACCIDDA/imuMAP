@@ -1,33 +1,56 @@
 #' @title Calculate Spatial Allocation Weights Matrix
 #'
-#' @description Combines pairwise spatial distances, target population counts,
-#'   and distance decay kernels into an allocation weights matrix mapping sources
-#'   to targets.
+#' @description Combines pairwise source-to-target distances, target
+#'   populations, and distance decay kernels into an allocation weights matrix
+#'   mapping sources to targets. Distances run from each source point to each
+#'   target polygon's centroid, in the CRS that [canonicalize_geography()]
+#'   harmonized.
 #'
-#' @param dist_matrix An `imumap_dist_matrix` object created by `calc_distance_matrix()`.
-#' @param target_pop Optional `data.frame` or `imumap_demographics` object containing
-#'   target demographic population counts (must include `id` and `population`).
-#' @param kernel_options An `imumap_kernel_options` object, or a list of
-#'   `imumap_kernel_options` objects (if different source ids are assigned
-#'   different kernels). Defaults to `kernel_options("gravity")`.
-#' @param normalize Logical. If `TRUE`, normalizes weights so each source row
-#'   sums to 1. Defaults to `TRUE`.
-#' @param sparse Logical. If `TRUE`, stores weights as a sparse `dgCMatrix`.
-#'   Defaults to `TRUE`.
+#' @param geodemo an `imumap_geodemo` object from [canonicalize_geodemo()].
+#' @param kernel_options an `imumap_kernel_options` object, or a named list of
+#'   them whose names are regular expressions matched against source IDs
+#'   (default: `kernel_options("gravity")`).
+#' @param max_distance numeric global distance cutoff in CRS units; sources
+#'   get no weight on targets farther away (default: `Inf`).
+#' @param eligibility an `imumap_eligibility_rule`, an
+#'   `imumap_eligibility_rules` rule set, a predicate function
+#'   `f(source, target)`, a logical source-by-target matrix, or `NULL` for no
+#'   constraint (default: `NULL`).
+#' @param weight_by_population logical; should weights scale with each
+#'   target's population, summed over the source age groups? (default: `TRUE`)
+#' @param normalize logical; should each source row sum to 1? (default: `TRUE`)
+#' @param sparse logical; should the weights be stored as a sparse
+#'   `dgCMatrix`? (default: `TRUE`)
 #'
-#' @return An S3 object of class `imumap_weights`.
+#' @return an `imumap_weights` object, a list with elements:
+#'   - `weights`: the source-by-target weights matrix.
+#'   - `source_ids`, `target_ids`: character vectors of row and column IDs.
+#'   - `normalized`: whether rows were normalized.
+#'   - `kernel_options`: the kernel configuration used.
 #'
 #' @examples
-#' pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
-#' src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-#' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-#' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
-#' dmat <- calc_distance_matrix(src, tgt)
-#' w <- calc_allocation_weights(dmat) # uses default single gravity kernel
+#' square <- function(x0, y0, x1, y1) {
+#'   sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0))))
+#' }
+#' src <- sf::st_sf(
+#'   id = c("s1", "s2"),
+#'   geometry = sf::st_sfc(sf::st_point(c(1, 1)), sf::st_point(c(3, 1)), crs = 3857)
+#' )
+#' tgt <- sf::st_sf(
+#'   id = c("c1", "c2"),
+#'   geometry = sf::st_sfc(square(0, 0, 2, 2), square(2, 0, 4, 2), crs = 3857)
+#' )
+#' dem <- canonicalize_demography(
+#'   data.frame(id = c("s1", "s2"), age_group = 5, count = c(40, 60), coverage = 0.9),
+#'   data.frame(id = c("c1", "c2"), age_group = 5, population = c(100, 250))
+#' )
+#' gd <- canonicalize_geodemo(canonicalize_geography(src, tgt), dem)
 #'
-#' # Use a list of kernel options, matched to source ids by regular expression
+#' w <- calc_allocation_weights(gd) # default gravity kernel
+#'
+#' # A list of kernel options, matched to source IDs by regular expression
 #' w <- calc_allocation_weights(
-#'   dist_matrix = dmat,
+#'   gd,
 #'   kernel_options = list(
 #'     "." = kernel_options("power", list(power = 2)), # all sources
 #'     "^s2$" = kernel_options("uniform") # source s2
@@ -37,16 +60,26 @@
 #' @importFrom stats setNames
 #' @export
 calc_allocation_weights <- function(
-  dist_matrix,
-  target_pop = NULL,
+  geodemo,
   kernel_options = imuMAP::kernel_options("gravity"),
+  max_distance = Inf,
+  eligibility = NULL,
+  weight_by_population = TRUE,
   normalize = TRUE,
   sparse = TRUE
 ) {
   stop_fmt_if(
-    !inherits(dist_matrix, "imumap_dist_matrix"),
-    ERR_INVALID_DIST_MATRIX,
-    arg = "dist_matrix"
+    !inherits(geodemo, "imumap_geodemo"),
+    ERR_INVALID_GEODEMO,
+    arg = "geodemo"
+  )
+
+  parts <- split_geodemo(geodemo)
+  dist_matrix <- calc_distance_matrix(
+    parts$source,
+    parts$target,
+    max_distance = max_distance,
+    eligibility = eligibility
   )
 
   d <- dist_matrix$matrix
@@ -73,15 +106,9 @@ calc_allocation_weights <- function(
     stop_fmt_if(TRUE, ERR_INVALID_KERNEL_OPTIONS, arg = "kernel_options")
   }
 
-  # Apply population weighting
-  if (!is.null(target_pop)) {
-    pop_dt <- canonicalize_demographics(target_pop)
-    pop_vec <- setNames(pop_dt$population, pop_dt$id)
-    matched_pops <- pop_vec[tgt_ids]
-    matched_pops[is.na(matched_pops)] <- 0
-
-    # Multiply each column j by pop_j
-    w <- sweep(w, 2, matched_pops, "*")
+  # Scale each target column by its population
+  if (isTRUE(weight_by_population)) {
+    w <- sweep(w, 2, parts$target_population, "*")
   }
 
   # Normalize each source row to sum to 1
