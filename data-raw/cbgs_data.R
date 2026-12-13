@@ -33,13 +33,15 @@ acs <- get_acs(
   keep_geo_vars = TRUE
 )
 
-# Spatial layer: one polygon per CBG, as an `sf` object
+# Spatial layer: one polygon per CBG, as an `sf` object. `get_acs()` already
+# returns generalized cartographic boundaries, so we do not simplify further:
+# `st_simplify()` works polygon by polygon, moves shared edges apart, and
+# leaves sliver overlaps that `canonicalize_geography()` rejects.
 geo_cbgs_sim <- acs[
   !duplicated(acs$GEOID),
   c("GEOID", "COUNTYFP", "ALAND", "AWATER")
 ] |>
-  st_transform(4326) |>
-  st_simplify(preserveTopology = TRUE, dTolerance = 50)
+  st_transform(4326)
 geo_cbgs_sim$county <- unname(county_names[geo_cbgs_sim$COUNTYFP])
 names(geo_cbgs_sim)[names(geo_cbgs_sim) == "GEOID"] <- "id"
 geo_cbgs_sim <- geo_cbgs_sim[order(geo_cbgs_sim$id), ]

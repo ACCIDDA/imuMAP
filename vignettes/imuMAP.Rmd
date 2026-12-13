@@ -226,7 +226,7 @@ ggplot() +
 
 `imuMAP` enforces schema requirements on input spatial geometries and demographic tables. The input source and target are canonicalized using `canonicalize_geography` for the spatial inputs and `canonicalize_demography` for the demographic data. `canonicalize_geodemo` validates the canonicalized outputs and 
 
-To keep distances in metric units, we transform the target Census Block Groups into the North Carolina State Plane coordinate system (EPSG:32119). `canonicalize_spatial()` then reprojects the school coordinates to match that CRS automatically:
+To keep distances in metric units, we transform the target Census Block Groups into the North Carolina State Plane coordinate system (EPSG:32119). `canonicalize_geography()` then reprojects the school coordinates to match that CRS automatically:
 
 ```{r canonicalize}
 # Transform target units to a metric projected CRS (EPSG:32119, NAD83 / NC State Plane)
@@ -235,10 +235,23 @@ cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
 # Canonicalize spatial objects: verifies schemas and harmonizes CRS
 # canonicalize_geography() re-projects source to match the target CRS
 geo <- canonicalize_geography(source = geo_schools_sim, target = cbgs_planar)
+```
 
-# Use the age band that contains kindergartners (ages 5 to 9)
-schools_k <- schools_sim |> mutate(count = school_obs$total, age_group = 5)
-cbgs_k <- populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population, age_group = 5)]
+The demographic tables pair each school's modeled kindergarten coverage with its kindergarten enrollment, and each CBG with its population in the age band that contains kindergartners (ages 5 to 9):
+
+```{r canonicalize_demography, eval = has_predictions}
+# Kindergarten enrollment per school, from the latest observed cohort
+school_enrollment <- imuGAP::observations_sim[
+  cohort == 28 & dose == 2 & age_min == 5,
+  .(id = loc_id, count = sample_n)
+]
+schools_k <- merge(schools_sim, school_enrollment, by = "id")[,
+  .(id, count, coverage, age_group = 5)
+]
+cbgs_k <- populations_cbgs_sim[
+  age_min <= 5 & age_max >= 5,
+  .(id, population, age_group = 5)
+]
 
 # Canonicalize demographic data
 demo <- canonicalize_demography(source_data = schools_k, target_data = cbgs_k)
