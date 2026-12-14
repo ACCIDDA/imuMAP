@@ -1,30 +1,22 @@
 #' @title Compute Multi-Tier Iterative Allocation Weights
 #'
 #' @description Iteratively allocates source populations to target geographic
-#'   units across sequential tiers (e.g. district-bounded public schools
-#'   followed by kernel-based private schools allocating against residual
-#'   capacity).
+#'   units across the sequential tiers in `options` (e.g. district-bounded
+#'   public schools followed by kernel-based private schools allocating
+#'   against residual capacity). An internal step of [reproject()]; relies on
+#'   the canonical invariants and validated options, which must set `tiers`.
 #'
 #'   Source populations are the source `count` values and target capacities
-#'   the target `population` values in the `geodemo` demography, each summed
-#'   over the source age groups. Tier `source_filter`s select on the source
-#'   attribute columns of the `geodemo` geography.
+#'   the target `population` values in `demography`, each summed over the
+#'   source age groups. Tier `source_filter`s select on the source attribute
+#'   columns of `geography`.
 #'
-#' @param geodemo an `imumap_geodemo` object from [canonicalize_geodemo()].
-#' @param tiers a list of `imumap_allocation_tier` objects, in order of
-#'   execution.
-#' @param max_distance numeric global distance cutoff in CRS units; sources
-#'   get no weight on targets farther away (default: `Inf`).
-#' @param eligibility an `imumap_eligibility_rule`, an
-#'   `imumap_eligibility_rules` rule set, a predicate function
-#'   `f(source, target)`, a logical source-by-target matrix, or `NULL` for no
-#'   constraint (default: `NULL`).
-#' @param oversubscription character strategy for targets where allocated
-#'   demand exceeds remaining capacity: `"clamp"` (truncate residual capacity
-#'   at 0), `"proportional"` (scale down flows into saturated targets), or
-#'   `"warn"` (default: `"clamp"`).
-#' @param sparse logical; should the composite weights be stored as a sparse
-#'   `dgCMatrix`? (default: `TRUE`)
+#' @param geography an `imumap_geography` object from
+#'   [canonicalize_geography()].
+#' @param demography an `imumap_demography` object canonicalized against
+#'   `geography` by [canonicalize_demography()].
+#' @param options an `imumap_options` object from [imumap_options()], with
+#'   non-`NULL` `tiers`.
 #'
 #' @return an object of class `c("imumap_iterative_weights", "imumap_weights")`,
 #'   a list with elements:
@@ -37,53 +29,18 @@
 #'   - `diagnostics`: a `data.table` of capacity utilization per target.
 #'   - `oversubscription`: a `data.table` of oversubscribed targets, or `NULL`.
 #'
-#' @examples
-#' square <- function(x0, y0, x1, y1) {
-#'   sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0))))
-#' }
-#' src <- sf::st_sf(
-#'   id = c("s1", "s2"),
-#'   school_type = c("Public", "Private"),
-#'   geometry = sf::st_sfc(sf::st_point(c(1, 1)), sf::st_point(c(3, 1)), crs = 3857)
-#' )
-#' tgt <- sf::st_sf(
-#'   id = c("c1", "c2"),
-#'   geometry = sf::st_sfc(square(0, 0, 2, 2), square(2, 0, 4, 2), crs = 3857)
-#' )
-#' dem <- canonicalize_demography(
-#'   data.frame(id = c("s1", "s2"), age_group = 5, count = c(100, 50), coverage = 0.9),
-#'   data.frame(id = c("c1", "c2"), age_group = 5, population = c(120, 80))
-#' )
-#' gd <- canonicalize_geodemo(canonicalize_geography(src, tgt), dem)
-#'
-#' t1 <- allocation_tier("pub", source_filter = list(school_type = "Public"))
-#' t2 <- allocation_tier("priv", source_filter = list(school_type = "Private"))
-#'
-#' res <- calc_iterative_weights(gd, list(t1, t2))
-#'
-#' @importFrom stats setNames
-#' @export
-calc_iterative_weights <- function(
-  geodemo,
-  tiers,
-  max_distance = Inf,
-  eligibility = NULL,
-  oversubscription = c("clamp", "proportional", "warn"),
-  sparse = TRUE
-) {
-  stop_fmt_if(
-    !inherits(geodemo, "imumap_geodemo"),
-    ERR_INVALID_GEODEMO,
-    arg = "geodemo"
-  )
-  oversubscription <- match.arg(oversubscription)
+#' @keywords internal
+#' @noRd
+calc_iterative_weights <- function(geography, demography, options) {
+  tiers <- options$tiers
+  oversubscription <- options$oversubscription
 
-  parts <- split_geodemo(geodemo)
+  parts <- split_inputs(geography, demography)
   dist_matrix <- calc_distance_matrix(
     parts$source,
     parts$target,
-    max_distance = max_distance,
-    eligibility = eligibility
+    max_distance = options$max_distance,
+    eligibility = options$eligibility
   )
 
   d_mat <- dist_matrix$matrix
@@ -196,7 +153,7 @@ calc_iterative_weights <- function(
     )
   }
 
-  if (isTRUE(sparse)) {
+  if (isTRUE(options$sparse)) {
     w_out <- Matrix::Matrix(w_composite, sparse = TRUE)
   } else {
     w_out <- w_composite
@@ -360,6 +317,8 @@ solve_transport_tier <- function(sub_dist, source_pop, target_capacity) {
 #' @param ... Additional arguments passed to print methods.
 #'
 #' @return The object `x`, invisibly.
+#' @keywords internal
+#' @noRd
 #' @export
 print.imumap_iterative_weights <- function(x, ...) {
   cat(
@@ -392,6 +351,8 @@ print.imumap_iterative_weights <- function(x, ...) {
 #' @param ... Additional arguments passed to summary methods.
 #'
 #' @return An object of class `summary_imumap_iterative_weights`.
+#' @keywords internal
+#' @noRd
 #' @export
 summary.imumap_iterative_weights <- function(object, ...) {
   tier_rows <- lapply(names(object$tier_results), function(nm) {
@@ -427,6 +388,8 @@ summary.imumap_iterative_weights <- function(object, ...) {
 #' @param ... Additional arguments passed to print methods.
 #'
 #' @return The object `x`, invisibly.
+#' @keywords internal
+#' @noRd
 #' @export
 # nolint next: object_length_linter. S3 method name is fixed by the class.
 print.summary_imumap_iterative_weights <- function(x, ...) {

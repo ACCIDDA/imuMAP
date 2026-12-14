@@ -1,5 +1,5 @@
 test_that("eligibility_rule filters by source metadata and match_cols", {
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf(
       c("pub_d1", "pub_d2", "priv_all"),
       x = c(0, 0, 0),
@@ -26,7 +26,7 @@ test_that("eligibility_rule filters by source metadata and match_cols", {
     max_distance = 5
   )
 
-  dmat <- geodemo_distances(
+  dmat <- input_distances(
     gd,
     eligibility = eligibility_rules(rule_pub, rule_priv)
   )
@@ -45,7 +45,7 @@ test_that("eligibility_rule filters by source metadata and match_cols", {
 })
 
 test_that("eligibility_rule handles target_filter", {
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf("s1", x = 0, y = 0, grade = "elem"),
     squares_sf(
       c("c1", "c2"),
@@ -57,20 +57,20 @@ test_that("eligibility_rule handles target_filter", {
 
   # Rule: only map to urban targets
   rule_urban <- eligibility_rule(target_filter = list(urban = TRUE))
-  dmat <- geodemo_distances(gd, eligibility = rule_urban)
+  dmat <- input_distances(gd, eligibility = rule_urban)
 
   expect_equal(dmat$matrix["s1", "c1"], 0)
   expect_true(is.infinite(dmat$matrix["s1", "c2"]))
 })
 
 test_that("eligibility_rule errors when match_cols not found in metadata", {
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf("s1", x = 0, y = 0, district_id = "d1"),
     squares_sf("c1", cx = 0, cy = 0)
   )
 
   expect_error(
-    geodemo_distances(
+    input_distances(
       gd,
       eligibility = eligibility_rule(match_cols = "nonexistent_col")
     ),
@@ -79,7 +79,7 @@ test_that("eligibility_rule errors when match_cols not found in metadata", {
 
   # A source-only column is not filled into the target layer
   expect_error(
-    geodemo_distances(
+    input_distances(
       gd,
       eligibility = eligibility_rule(match_cols = "district_id")
     ),

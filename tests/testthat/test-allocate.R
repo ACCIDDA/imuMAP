@@ -1,6 +1,6 @@
 test_that("allocate calculates target counts and coverage rates accurately", {
   # Each source sits at its own target's centroid, 10 units apart
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 10)),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10)),
     src_count = 100,
@@ -9,9 +9,9 @@ test_that("allocate calculates target counts and coverage rates accurately", {
 
   # Identity weights: the cutoff leaves each source only its own target
   w <- calc_allocation_weights(
-    gd,
-    kernel_options = kernel_options("uniform"),
-    max_distance = 1
+    gd$geography,
+    gd$demography,
+    imumap_options(kernel_options = kernel_options("uniform"), max_distance = 1)
   )
 
   cov_data <- data.frame(
@@ -30,11 +30,15 @@ test_that("allocate calculates target counts and coverage rates accurately", {
 
 test_that("allocate handles posterior draws correctly", {
   # One source on the shared edge of two equal-population targets
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf("s1", x = 0, y = 0),
     squares_sf(c("c1", "c2"), cx = c(-1, 1), cy = c(0, 0))
   )
-  w <- calc_allocation_weights(gd, kernel_options = kernel_options("uniform"))
+  w <- calc_allocation_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(kernel_options = kernel_options("uniform"))
+  )
 
   draws_df <- data.frame(
     id = c("s1", "s1", "s1"),

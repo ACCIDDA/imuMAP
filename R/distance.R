@@ -3,7 +3,7 @@
 #' @description Calculates pairwise distances from canonical source points to
 #'   the centroids of canonical target polygons, then applies a global distance
 #'   cutoff and optional eligibility constraints. Takes the layers that
-#'   `split_geodemo()` returns, which share one CRS, and does not re-validate
+#'   `split_inputs()` returns, which share one CRS, and does not re-validate
 #'   them.
 #'
 #' @param source an `sf` object of source points with column `id`.
@@ -47,8 +47,9 @@ calc_distance_matrix <- function(
   structure(
     list(
       matrix = dist_mat,
-      source_ids = source$id,
-      target_ids = target$id,
+      # IDs key rows and columns by name, so store them as character
+      source_ids = as.character(source$id),
+      target_ids = as.character(target$id),
       max_distance = max_distance
     ),
     class = "imumap_dist_matrix"

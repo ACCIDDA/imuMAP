@@ -27,28 +27,31 @@ squares_sf <- function(id, cx, cy, r = 1, ...) {
   sf::st_sf(id = id, ..., geometry = sf::st_sfc(geom, crs = 3857))
 }
 
-# Canonical geodemo with one age group: source counts, target populations
-make_geodemo <- function(
+# Canonical geography and demography with one age group: source counts,
+# target populations
+make_inputs <- function(
   src,
   tgt,
   src_count = 10,
   tgt_pop = 1000,
   coverage = 0.9
 ) {
-  dem <- canonicalize_demography(
-    data.frame(
+  geography <- canonicalize_geography(src, tgt)
+  demography <- canonicalize_demography(
+    source = data.frame(
       id = src$id,
       age_group = 5,
       count = src_count,
       coverage = coverage
     ),
-    data.frame(id = tgt$id, age_group = 5, population = tgt_pop)
+    target = data.frame(id = tgt$id, age_group = 5, population = tgt_pop),
+    geography = geography
   )
-  canonicalize_geodemo(canonicalize_geography(src, tgt), dem)
+  list(geography = geography, demography = demography)
 }
 
-# Internal distance matrix for a geodemo, as the weights functions build it
-geodemo_distances <- function(geodemo, ...) {
-  parts <- imuMAP:::split_geodemo(geodemo)
-  imuMAP:::calc_distance_matrix(parts$source, parts$target, ...)
+# Internal distance matrix for canonical inputs, as the weights functions
+# build it
+input_distances <- function(inputs, ...) {
+  calc_distance_matrix(inputs$geography$source, inputs$geography$target, ...)
 }

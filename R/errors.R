@@ -25,11 +25,28 @@ ERR_SOLVER_UNAVAILABLE <- "package '{pkg}' is required for method '{method}'"
 
 # Canonicalization: spatial
 ERR_MISSING_ID <- "missing (NA) IDs found in '{name}'"
-ERR_OVERLAPPING_TARGETS <- "{count} pair(s) of target polygons overlap: {pairs}"
+ERR_OVERLAPPING_POLYGONS <- "{count} pair(s) of {name} polygons overlap: {pairs}"
 ERR_SOURCE_OUTSIDE_TARGET <- "{count} source location(s) fall outside all target polygons: {ids}"
-ERR_INVALID_GEOMETRY <- "spatial layer '{name}' contains invalid geometries (see sf::st_is_valid()): {ids}"
+ERR_INVALID_GEOMETRY <- paste(
+  "spatial layer '{name}' contains invalid (e.g. self-intersecting)",
+  "geometries (see sf::st_is_valid()): {ids}"
+)
+ERR_NO_ROWS <- "spatial layer '{name}' has no rows"
+ERR_INVALID_ID_TYPE <- paste(
+  "column 'id' in '{name}' must be an atomic vector of a single type;",
+  "found: {found}"
+)
+ERR_MIXED_GEOMETRY <- paste(
+  "spatial layer '{name}' mixes geometry kinds; use only points or only",
+  "polygons, found: {found}"
+)
+ERR_MULTIPLE_FAILURES <- "{context} found {count} problems:\n{problems}"
 
 # Canonicalization: demographics
+ERR_ID_TYPE_MISMATCH <- paste(
+  "column 'id' in '{name}' has type '{found}', but the geography's {name}",
+  "IDs have type '{expected}'"
+)
 ERR_INVALID_DF <- "argument `{arg}` must be a data frame"
 ERR_NON_NUMERIC_COUNT <- "source demographic count must be numeric and non-negative"
 ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
@@ -44,18 +61,29 @@ WARN_UNUSED_TARGET_AGE_GROUP <- "target age group(s) not present in source: {gro
 WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age groups; add rows with population 0 if those groups are truly empty: {ids}"
 WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols}"
 
-# Canonicalization: geography + demography
-ERR_INVALID_GEOGRAPHY <- "argument `{arg}` must be an 'imumap_spatial' object (the output of canonicalize_geography())"
-ERR_INVALID_GEODEMO <- paste(
-  "argument `{arg}` must be an 'imumap_geodemo' object",
-  "(the output of canonicalize_geodemo())"
+# Canonicalization: geography as the reference for demography
+ERR_INVALID_GEOGRAPHY <- paste(
+  "argument `{arg}` must be an 'imumap_geography' object (the output of",
+  "canonicalize_geography()) or a list with elements 'source' and 'target'"
 )
-ERR_INVALID_DEMOGRAPHY <- "argument `{arg}` must be an 'imumap_demography' object (the output of canonicalize_demography())"
-ERR_NO_GEOMETRY <- "'{name}' has no geometry column; it must be an 'sf' object"
-ERR_INVALID_ROLE <- "column 'role' in '{name}' must contain only 'source' and 'target'; found: {values}"
-ERR_EMPTY_ROLE <- "'{name}' has no {role} rows"
+ERR_INVALID_DEMOGRAPHY <- paste(
+  "argument `{arg}` must be an 'imumap_demography' object (the output of",
+  "canonicalize_demography()) or a list with elements 'source' and 'target'"
+)
 ERR_GEOMETRY_TYPE <- "{role} geometries must be {expected}; found: {found}"
-ERR_ID_MISMATCH <- "{role} IDs differ between geography ({n_geo} IDs) and demography ({n_dem} IDs): {detail}"
+ERR_DEMOGRAPHY_MISSING_IDS <- paste(
+  "{count} geography ID(s) have no rows in '{name}': {ids}"
+)
+MSG_DROPPED_DEMOGRAPHY_IDS <- paste(
+  "dropping rows for {count} ID(s) in '{name}' that are not in the",
+  "geography: {ids}"
+)
+
+# Allocation options and projection
+ERR_INVALID_OPTIONS <- "argument `{arg}` must be an 'imumap_options' object"
+ERR_INVALID_MAX_DISTANCE <- "`max_distance` must be a single non-negative number"
+ERR_INVALID_FLAG <- "`{arg}` must be TRUE or FALSE"
+ERR_NOT_IMPLEMENTED <- "`{fn}()` is not implemented yet"
 
 #' @title Collapse Values into a Short Display List
 #'
@@ -112,6 +140,79 @@ stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
       class = unique(c(class, "imumap_error", "error", "condition"))
     )
     stop(err)
+  }
+}
+
+#' @title Record a Formatted Failure If Condition is Met
+#'
+#' @description Appends the formatted `template` to `failures` when `cond` is
+#'   `TRUE`, so a validator can report every failing check in a stage
+#'   together with `stop_failures()`.
+#'
+#' @param failures character vector of failure messages so far.
+#' @param cond logical scalar condition to check.
+#' @param template message template with `{var}` placeholders.
+#' @param ... named values for placeholders.
+#'
+#' @return a character vector, `failures` with any new message appended.
+#' @keywords internal
+#' @noRd
+add_failure_if <- function(failures, cond, template, ...) {
+  if (isTRUE(cond)) c(failures, fmt_msg(template, ...)) else failures
+}
+
+#' @title Signal Collected Failures
+#'
+#' @description Signals one `imumap_error` for all `failures`, if any. A
+#'   single failure keeps its own message; several are listed under a
+#'   summary line. The condition carries the messages in `failures`.
+#'
+#' @param failures character vector of failure messages.
+#' @param context string naming the validator, e.g.
+#'   "`canonicalize_geography()`".
+#'
+#' @return `NULL`, invisibly, when `failures` is empty.
+#' @keywords internal
+#' @noRd
+stop_failures <- function(failures, context) {
+  if (length(failures) == 0) {
+    return(invisible(NULL))
+  }
+  msg <- if (length(failures) == 1) {
+    failures
+  } else {
+    fmt_msg(
+      ERR_MULTIPLE_FAILURES,
+      context = context,
+      count = length(failures),
+      problems = paste0("* ", failures, collapse = "\n")
+    )
+  }
+  stop(structure(
+    list(message = msg, call = NULL, failures = failures),
+    class = c("imumap_error", "error", "condition")
+  ))
+}
+
+#' @title Signal Formatted Message If Condition is Met
+#'
+#' @description Signals a structured message with formatted text if `cond`
+#'   is `TRUE`.
+#'
+#' @param cond Logical scalar condition to check.
+#' @param template Message template with `{var}` placeholders.
+#' @param ... Named values for placeholders.
+#' @param class Custom message class.
+#' @keywords internal
+#' @noRd
+inform_fmt_if <- function(cond, template, ..., class = "imumap_message") {
+  if (isTRUE(cond)) {
+    msg <- fmt_msg(template, ...)
+    m <- structure(
+      list(message = paste0(msg, "\n"), call = NULL),
+      class = unique(c(class, "imumap_message", "message", "condition"))
+    )
+    message(m)
   }
 }
 

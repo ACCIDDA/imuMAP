@@ -1,6 +1,6 @@
 test_that("calc_iterative_weights decrements residual capacity across tiers", {
   # Both schools sit on the shared edge of c1 and c2, equidistant from both
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf(
       c("pub_1", "priv_1"),
       x = c(0, 0),
@@ -35,7 +35,11 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
     kernel_options = kernel_options("uniform")
   )
 
-  res <- calc_iterative_weights(gd, list(t1, t2), eligibility = r_pub)
+  res <- calc_iterative_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2), eligibility = r_pub)
+  )
 
   expect_s3_class(res, "imumap_iterative_weights")
   expect_s3_class(res, "imumap_weights")
@@ -63,7 +67,7 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
 test_that("calc_iterative_weights supports optimal transport solver", {
   skip_if_not_installed("transport")
 
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf(
       c("s1", "s2"),
       x = c(0, 10),
@@ -86,7 +90,11 @@ test_that("calc_iterative_weights supports optimal transport solver", {
     method = "transport"
   )
 
-  res <- calc_iterative_weights(gd, list(t1, t2))
+  res <- calc_iterative_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2))
+  )
 
   expect_s3_class(res, "imumap_iterative_weights")
   expect_equal(as.numeric(Matrix::rowSums(res$weights)), c(1, 1))
@@ -97,7 +105,7 @@ test_that("calc_iterative_weights supports optimal transport solver", {
 })
 
 test_that("calc_iterative_weights works with downstream allocate()", {
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 0), type = c("a", "b")),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0.5, 3)),
     src_count = c(100, 100),
@@ -107,7 +115,11 @@ test_that("calc_iterative_weights works with downstream allocate()", {
   t1 <- allocation_tier("t1", source_filter = list(type = "a"))
   t2 <- allocation_tier("t2", source_filter = list(type = "b"))
 
-  w <- calc_iterative_weights(gd, list(t1, t2))
+  w <- calc_iterative_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2))
+  )
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
@@ -122,16 +134,8 @@ test_that("calc_iterative_weights works with downstream allocate()", {
   expect_equal(sum(res_alloc$total), 200)
 })
 
-test_that("calc_iterative_weights requires a canonicalized geodemo", {
-  t1 <- allocation_tier("t1")
-  expect_error(
-    calc_iterative_weights(list(), list(t1)),
-    "argument `geodemo` must be an 'imumap_geodemo' object"
-  )
-})
-
 test_that("print and summary methods for iterative weights produce formatted output", {
-  gd <- make_geodemo(
+  gd <- make_inputs(
     points_sf("s1", x = 0, y = 0, type = "a"),
     squares_sf("c1", cx = 0, cy = 0),
     src_count = 50,
@@ -139,7 +143,11 @@ test_that("print and summary methods for iterative weights produce formatted out
   )
 
   t1 <- allocation_tier("tier_one", source_filter = list(type = "a"))
-  w <- calc_iterative_weights(gd, list(t1))
+  w <- calc_iterative_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1))
+  )
 
   out_print <- capture.output(print(w))
   expect_true(any(grepl("<imumap_iterative_weights>", out_print)))

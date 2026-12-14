@@ -1,13 +1,21 @@
-test_that("canonicalize_geography combines source and target by role", {
+test_that("canonicalize_geography returns source and target layers", {
   src <- points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 10), type = "pub")
-  tgt <- squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10))
+  tgt <- squares_sf(c(1, 2), cx = c(0, 0), cy = c(0, 10), urban = TRUE)
 
   res <- canonicalize_geography(src, tgt)
-  expect_s3_class(res, "imumap_spatial")
-  expect_s3_class(res, "sf")
-  expect_equal(res$role, c("source", "source", "target", "target"))
-  expect_equal(res$id, c("s1", "s2", "c1", "c2"))
-  expect_equal(res$type, c("pub", "pub", NA, NA))
+  expect_s3_class(res, "imumap_geography")
+  expect_named(res, c("source", "target"))
+  expect_s3_class(res$source, "sf")
+  expect_s3_class(res$target, "sf")
+  expect_equal(res$source$id, c("s1", "s2"))
+  expect_equal(res$source$type, c("pub", "pub"))
+  # IDs keep their type, and each layer keeps only its own columns
+  expect_equal(res$target$id, c(1, 2))
+  expect_false("type" %in% names(res$target))
+
+  out <- capture.output(print(res))
+  expect_true(any(grepl("<imumap_geography>", out)))
+  expect_true(any(grepl("Sources: 2", out)))
 })
 
 test_that("canonicalize_geography reprojects source to match target CRS", {
@@ -15,7 +23,7 @@ test_that("canonicalize_geography reprojects source to match target CRS", {
   src <- sf::st_transform(points_sf("s1", x = 0, y = 0), 4326)
 
   res <- canonicalize_geography(src, tgt)
-  expect_equal(sf::st_crs(res), sf::st_crs(tgt))
+  expect_equal(sf::st_crs(res$source), sf::st_crs(tgt))
 })
 
 test_that("canonicalize_geography errors on missing sf class or columns", {
@@ -48,7 +56,7 @@ test_that("canonicalize_geography errors on overlapping targets", {
 
   # Adjacent squares share an edge without overlapping
   touching <- squares_sf(c("c1", "c2"), cx = c(-1, 1), cy = c(0, 0))
-  expect_s3_class(canonicalize_geography(src, touching), "imumap_spatial")
+  expect_s3_class(canonicalize_geography(src, touching), "imumap_geography")
 
   overlapping <- squares_sf(c("c1", "c2"), cx = c(-0.5, 0.5), cy = c(0, 0))
   expect_error(
@@ -67,85 +75,315 @@ test_that("canonicalize_geography errors on sources outside all targets", {
   )
 })
 
-test_that("canonicalize_demography combines source and target by role", {
+test_that("canonicalize_geography reports every per-layer failure together", {
+  bad_src <- points_sf(c("s1", "s1", NA), x = c(0, 0.2, 0.4), y = c(0, 0, 0))
+  bad_tgt <- sf::st_set_crs(squares_sf("c1", cx = 0, cy = 0), NA)
+
+  err <- expect_error(
+    canonicalize_geography(bad_src, bad_tgt),
+    "`canonicalize_geography\\(\\)` found 3 problems",
+    class = "imumap_error"
+  )
+  expect_equal(
+    err$failures,
+    c(
+      "missing (NA) IDs found in 'source'",
+      "duplicate IDs found in 'source'",
+      "spatial layer 'target' must have a valid CRS"
+    )
+  )
+
+  # Non-sf inputs are reported for both layers at once
+  err <- expect_error(
+    canonicalize_geography(data.frame(id = "s1"), data.frame(id = "c1"))
+  )
+  expect_equal(
+    err$failures,
+    c(
+      "argument `source` must be an 'sf' object",
+      "argument `target` must be an 'sf' object"
+    )
+  )
+})
+
+test_that("canonicalize_geography checks rows, ID types, and empty geometries", {
+  tgt <- squares_sf("c1", cx = 0, cy = 0)
+
+  expect_error(
+    canonicalize_geography(points_sf("s1", x = 0, y = 0)[0, ], tgt),
+    "spatial layer 'source' has no rows"
+  )
+
+  list_id <- points_sf("s1", x = 0, y = 0)
+  list_id$id <- list("s1")
+  expect_error(
+    canonicalize_geography(list_id, tgt),
+    "column 'id' in 'source' must be an atomic vector of a single type; found: list"
+  )
+
+  empty_geom <- sf::st_sf(
+    id = "s1",
+    geometry = sf::st_sfc(sf::st_point(), crs = 3857)
+  )
+  expect_error(
+    canonicalize_geography(empty_geom, tgt),
+    "spatial layer 'source' contains empty or NA geometries"
+  )
+})
+
+test_that("canonicalize_geography rejects mixed and self-intersecting geometry", {
+  src <- points_sf("s1", x = 0, y = 0)
+
+  mixed <- rbind(
+    squares_sf("c1", cx = 0, cy = 0),
+    points_sf("c2", x = 5, y = 5)
+  )
+  expect_error(
+    canonicalize_geography(src, mixed),
+    "spatial layer 'target' mixes geometry kinds; use only points or only polygons"
+  )
+
+  # A bowtie ring crosses itself
+  bowtie <- sf::st_sf(
+    id = "c1",
+    geometry = sf::st_sfc(
+      sf::st_polygon(list(rbind(
+        c(-1, -1),
+        c(1, 1),
+        c(1, -1),
+        c(-1, 1),
+        c(-1, -1)
+      ))),
+      crs = 3857
+    )
+  )
+  expect_error(
+    canonicalize_geography(src, bowtie),
+    "spatial layer 'target' contains invalid \\(e.g. self-intersecting\\) geometries"
+  )
+})
+
+test_that("canonicalize_geography reports overlap and enclosure failures together", {
+  src <- points_sf(c("s1", "s2"), x = c(0, 9), y = c(0, 9))
+  overlapping <- squares_sf(c("c1", "c2"), cx = c(-0.5, 0.5), cy = c(0, 0))
+
+  err <- expect_error(canonicalize_geography(src, overlapping))
+  expect_equal(
+    err$failures,
+    c(
+      "1 pair(s) of target polygons overlap: 'c1 & c2'",
+      "1 source location(s) fall outside all target polygons: 's2'"
+    )
+  )
+})
+
+one_to_two <- function() {
+  canonicalize_geography(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10))
+  )
+}
+
+test_that("canonicalize_geography errors on wrong geometry types", {
+  expect_error(
+    canonicalize_geography(
+      squares_sf("s1", cx = 0, cy = 0),
+      squares_sf("c1", cx = 0, cy = 0, r = 5)
+    ),
+    "source geometries must be POINT; found: 'POLYGON'"
+  )
+  expect_error(
+    canonicalize_geography(
+      points_sf("s1", x = 0, y = 0),
+      points_sf("c1", x = 0, y = 0)
+    ),
+    "target geometries must be POLYGON or MULTIPOLYGON; found: 'POINT'"
+  )
+})
+
+test_that("canonicalize_demography returns checked source and target tables", {
+  geo <- one_to_two()
   dem <- canonicalize_demography(
-    data.frame(id = "s1", age_group = 5, population = 40, coverage = 0.9),
-    data.frame(id = c("c1", "c2"), age_group = 5, population = c(100, 250))
+    source = data.frame(
+      id = "s1",
+      age_group = 5,
+      population = 40,
+      coverage = 0.9
+    ),
+    target = data.frame(
+      id = c("c1", "c2"),
+      age_group = 5,
+      population = c(100, 250)
+    ),
+    geography = geo
   )
 
   expect_s3_class(dem, "imumap_demography")
-  expect_s3_class(dem, "data.table")
-  expect_equal(dem$role, c("source", "target", "target"))
-  expect_equal(dem$age_group, c("5", "5", "5"))
+  expect_named(dem, c("source", "target"))
+  expect_s3_class(dem$source, "data.table")
+  expect_s3_class(dem$target, "data.table")
+  expect_equal(dem$source$age_group, "5")
   # A source 'population' column is renamed to 'count'
-  expect_equal(dem$count, c(40, NA, NA))
-  expect_equal(dem$population, c(NA, 100, 250))
+  expect_equal(dem$source$count, 40)
+  expect_equal(dem$target$id, c("c1", "c2"))
+  expect_equal(dem$target$population, c(100, 250))
+
+  out <- capture.output(print(dem))
+  expect_true(any(grepl("<imumap_demography>", out)))
+  expect_true(any(grepl("Targets: +2", out)))
+})
+
+test_that("canonicalize_demography canonicalizes a source and target list", {
+  src <- points_sf("s1", x = 0, y = 0)
+  tgt <- squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10))
+  src_data <- data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9)
+  tgt_data <- data.frame(id = c("c1", "c2"), age_group = 5, population = 100)
+
+  expect_identical(
+    canonicalize_demography(
+      src_data,
+      tgt_data,
+      geography = list(source = src, target = tgt)
+    ),
+    canonicalize_demography(
+      src_data,
+      tgt_data,
+      geography = canonicalize_geography(src, tgt)
+    )
+  )
+
+  # A list geography is canonicalized, so its errors propagate
+  expect_error(
+    canonicalize_demography(
+      src_data,
+      tgt_data,
+      geography = list(source = src, target = points_sf("c1", x = 0, y = 0))
+    ),
+    "target geometries must be POLYGON or MULTIPOLYGON"
+  )
+})
+
+test_that("canonicalize_demography requires a geography or source/target list", {
+  src_data <- data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9)
+  tgt_data <- data.frame(id = "c1", age_group = 5, population = 100)
+  expect_error(
+    canonicalize_demography(
+      src_data,
+      tgt_data,
+      geography = points_sf("s1", x = 0, y = 0)
+    ),
+    "argument `geography` must be an 'imumap_geography' object"
+  )
+  expect_error(
+    canonicalize_demography(
+      src_data,
+      tgt_data,
+      geography = list(source = points_sf("s1", x = 0, y = 0))
+    ),
+    "or a list with elements 'source' and 'target'"
+  )
+})
+
+test_that("canonicalize_demography errors on geography IDs without rows", {
+  expect_error(
+    canonicalize_demography(
+      source = data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9),
+      target = data.frame(id = "c1", age_group = 5, population = 100),
+      geography = one_to_two()
+    ),
+    "1 geography ID\\(s\\) have no rows in 'target': 'c2'"
+  )
+})
+
+test_that("canonicalize_demography drops rows for IDs outside the geography", {
+  expect_message(
+    dem <- canonicalize_demography(
+      source = data.frame(
+        id = c("s1", "s9"),
+        age_group = 5,
+        count = c(10, 20),
+        coverage = 0.9
+      ),
+      target = data.frame(id = c("c1", "c2"), age_group = 5, population = 100),
+      geography = one_to_two()
+    ),
+    "dropping rows for 1 ID\\(s\\) in 'source' that are not in the geography: 's9'",
+    class = "imumap_message"
+  )
+  expect_equal(dem$source$id, "s1")
 })
 
 test_that("canonicalize_demography rejects invalid columns or values", {
+  geo <- canonicalize_geography(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf("c1", cx = 0, cy = 0)
+  )
   tgt <- data.frame(id = "c1", age_group = 5, population = 100)
 
   expect_error(
     canonicalize_demography(
       data.frame(id = "s1", age_group = 5, count = 10),
-      tgt
+      tgt,
+      geo
     ),
-    "expected column 'coverage' in 'source_data'"
+    "expected column 'coverage' in 'source'"
   )
   expect_error(
     canonicalize_demography(
       data.frame(id = "s1", age_group = 5, count = 10, coverage = 1.5),
-      tgt
+      tgt,
+      geo
     ),
-    "column 'coverage' in 'source_data' must be numeric and between 0 and 1"
+    "column 'coverage' in 'source' must be numeric and between 0 and 1"
   )
   expect_error(
     canonicalize_demography(
       data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9),
-      data.frame(id = "c1", age_group = 5, population = -5)
+      data.frame(id = "c1", age_group = 5, population = -5),
+      geo
     ),
     "target demographic population must be numeric and non-negative"
   )
   expect_error(
     canonicalize_demography(
       data.frame(id = "s1", age_group = 5, count = 500, coverage = 0.9),
-      tgt
+      tgt,
+      geo
     ),
     "source counts exceed target population for age group\\(s\\): '5 \\(500 > 100\\)'"
   )
 })
 
-test_that("canonicalize_geodemo returns a geodemo for consistent inputs", {
-  gd <- make_geodemo(
+test_that("canonicalize_demography requires ID types to match the geography", {
+  geo <- canonicalize_geography(
     points_sf("s1", x = 0, y = 0),
-    squares_sf("c1", cx = 0, cy = 0)
+    squares_sf(1L, cx = 0, cy = 0)
   )
+  src_data <- data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9)
 
-  expect_s3_class(gd, "imumap_geodemo")
-  expect_s3_class(gd$geography, "imumap_spatial")
-  expect_s3_class(gd$demography, "imumap_demography")
+  # Integer and double IDs count as one numeric type
+  dem <- canonicalize_demography(
+    src_data,
+    data.frame(id = 1, age_group = 5, population = 100),
+    geo
+  )
+  expect_equal(dem$target$id, 1)
+
+  expect_error(
+    canonicalize_demography(
+      src_data,
+      data.frame(id = "1", age_group = 5, population = 100),
+      geo
+    ),
+    "'target' has type 'character', but the geography's target IDs have type 'numeric'"
+  )
 })
 
-test_that("canonicalize_geodemo errors on wrong classes or mismatched IDs", {
-  geo <- canonicalize_geography(
-    points_sf(c("s1", "s2"), x = c(0, 0.5), y = c(0, 0.5)),
-    squares_sf("c1", cx = 0, cy = 0)
-  )
-  dem <- canonicalize_demography(
-    data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9),
-    data.frame(id = "c1", age_group = 5, population = 100)
-  )
+test_that("as_geography passes canonical geography through", {
+  src <- points_sf("s1", x = 0, y = 0)
+  tgt <- squares_sf("c1", cx = 0, cy = 0)
 
-  expect_error(
-    canonicalize_geodemo(list(), dem),
-    "argument `geography` must be an 'imumap_spatial' object"
-  )
-  expect_error(
-    canonicalize_geodemo(geo, data.frame()),
-    "argument `demography` must be an 'imumap_demography' object"
-  )
-  expect_error(
-    canonicalize_geodemo(geo, dem),
-    "source IDs differ between geography \\(2 IDs\\) and demography \\(1 IDs\\)"
-  )
+  geo <- as_geography(list(source = src, target = tgt), "geography")
+  expect_identical(geo, canonicalize_geography(src, tgt))
+  expect_identical(as_geography(geo, "geography"), geo)
 })
