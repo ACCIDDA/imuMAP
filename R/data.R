@@ -35,8 +35,8 @@ NULL
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{ALAND}{land area in square meters.}
 #'   \item{AWATER}{water area in square meters.}
-#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in WGS 84 (EPSG:4326),
-#'     simplified to reduce size.}
+#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in NAD83 / North Carolina
+#'     State Plane (EPSG:32119), a projected CRS in metres.}
 #' }
 #'
 #' @source Geometries from US Census Bureau 2024 American Community Survey

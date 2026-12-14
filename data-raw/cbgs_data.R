@@ -37,11 +37,13 @@ acs <- get_acs(
 # returns generalized cartographic boundaries, so we do not simplify further:
 # `st_simplify()` works polygon by polygon, moves shared edges apart, and
 # leaves sliver overlaps that `canonicalize_geography()` rejects.
+# Store the layer in a projected CRS in metres (NAD83 / North Carolina State
+# Plane), so distances and geometry checks are planar without a transform.
 geo_cbgs_sim <- acs[
   !duplicated(acs$GEOID),
   c("GEOID", "COUNTYFP", "ALAND", "AWATER")
 ] |>
-  st_transform(4326)
+  st_transform(32119)
 geo_cbgs_sim$county <- unname(county_names[geo_cbgs_sim$COUNTYFP])
 names(geo_cbgs_sim)[names(geo_cbgs_sim) == "GEOID"] <- "id"
 geo_cbgs_sim <- geo_cbgs_sim[order(geo_cbgs_sim$id), ]
