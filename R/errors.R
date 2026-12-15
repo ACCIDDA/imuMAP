@@ -25,11 +25,13 @@ ERR_SOLVER_UNAVAILABLE <- "package '{pkg}' is required for method '{method}'"
 
 # Canonicalization: spatial
 ERR_MISSING_ID <- "missing (NA) IDs found in '{name}'"
-ERR_OVERLAPPING_POLYGONS <- "{count} pair(s) of {name} polygons overlap: {pairs}"
-ERR_SOURCE_OUTSIDE_TARGET <- "{count} source location(s) fall outside all target polygons: {ids}"
+ERR_OVERLAPPING_POLYGONS <- "{count} pair(s) of {name} polygons overlap: {pairs:list}"
+ERR_SOURCE_OUTSIDE_TARGET <- paste(
+  "{count} source location(s) fall outside all target polygons: {ids:list}"
+)
 ERR_INVALID_GEOMETRY <- paste(
   "spatial layer '{name}' contains invalid (e.g. self-intersecting)",
-  "geometries (see sf::st_is_valid()): {ids}"
+  "geometries (see sf::st_is_valid()): {ids:list}"
 )
 ERR_NO_ROWS <- "spatial layer '{name}' has no rows"
 ERR_INVALID_ID_TYPE <- paste(
@@ -38,9 +40,9 @@ ERR_INVALID_ID_TYPE <- paste(
 )
 ERR_MIXED_GEOMETRY <- paste(
   "spatial layer '{name}' mixes geometry kinds; use only points or only",
-  "polygons, found: {found}"
+  "polygons, found: {found:list}"
 )
-ERR_MULTIPLE_FAILURES <- "{context} found {count} problems:\n{problems}"
+ERR_MULTIPLE_FAILURES <- "{context} found {count} problem(s):\n{failures:bullets}"
 
 # Canonicalization: demographics
 ERR_ID_TYPE_MISMATCH <- paste(
@@ -52,14 +54,16 @@ ERR_NON_NUMERIC_COUNT <- "source demographic count must be numeric and non-negat
 ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
 ERR_NEGATIVE_AGE_GROUP <- "age groups in '{name}' must be non-negative"
 ERR_DUPLICATE_ID_AGE <- "duplicate id/age_group combinations found in '{name}'"
-ERR_UNMATCHED_AGE_GROUP <- "source age group(s) not found in target: {groups}"
-ERR_SOURCE_EXCEEDS_TARGET <- "source counts exceed target population for age group(s): {groups}"
+ERR_UNMATCHED_AGE_GROUP <- "source age group(s) not found in target: {groups:list}"
+ERR_SOURCE_EXCEEDS_TARGET <- paste(
+  "source counts exceed target population for age group(s): {groups:list}"
+)
 
 # Canonicalization: warnings
 WARN_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
-WARN_UNUSED_TARGET_AGE_GROUP <- "target age group(s) not present in source: {groups}"
-WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age groups; add rows with population 0 if those groups are truly empty: {ids}"
-WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols}"
+WARN_UNUSED_TARGET_AGE_GROUP <- "target age group(s) not present in source: {groups:list}"
+WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age groups; add rows with population 0 if those groups are truly empty: {ids:list}"
+WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols:all}"
 
 # Canonicalization: geography as the reference for demography
 ERR_INVALID_GEOGRAPHY <- paste(
@@ -70,13 +74,13 @@ ERR_INVALID_DEMOGRAPHY <- paste(
   "argument `{arg}` must be an 'imumap_demography' object (the output of",
   "canonicalize_demography()) or a list with elements 'source' and 'target'"
 )
-ERR_GEOMETRY_TYPE <- "{role} geometries must be {expected}; found: {found}"
+ERR_GEOMETRY_TYPE <- "{role} geometries must be {expected}; found: {found:list}"
 ERR_DEMOGRAPHY_MISSING_IDS <- paste(
-  "{count} geography ID(s) have no rows in '{name}': {ids}"
+  "{count} geography ID(s) have no rows in '{name}': {ids:list}"
 )
 MSG_DROPPED_DEMOGRAPHY_IDS <- paste(
   "dropping rows for {count} ID(s) in '{name}' that are not in the",
-  "geography: {ids}"
+  "geography: {ids:list}"
 )
 
 # Allocation options and projection
@@ -103,9 +107,39 @@ fmt_list <- function(x, max_n = 5L) {
   shown
 }
 
+#' @title Format One Value for a Message Placeholder
+#'
+#' @description Formats `x` as its placeholder `spec` asks. Callers pass raw
+#'   values; the template decides how they display. Specs:
+#'   - none: values joined with commas, for scalars like counts and names.
+#'   - `list`: a compact quoted list, truncated after five values.
+#'   - `all`: a quoted list that is never truncated.
+#'   - `bullets`: one `* ` line per value, never truncated or quoted.
+#'
+#' @param x vector of values to display.
+#' @param spec string naming the format, or `""` for none.
+#'
+#' @return a character scalar.
+#' @keywords internal
+#' @noRd
+fmt_value <- function(x, spec) {
+  if (spec == "list") {
+    fmt_list(x)
+  } else if (spec == "all") {
+    fmt_list(x, max_n = Inf)
+  } else if (spec == "bullets") {
+    paste0("* ", x, collapse = "\n")
+  } else {
+    toString(x)
+  }
+}
+
 #' @title Format String with Named Variables
 #'
-#' @description Substitutes named variable placeholders in message templates.
+#' @description Substitutes named placeholders in message templates.
+#'   A placeholder is `{name}`, or `{name:spec}` to pick a format (see
+#'   `fmt_value()`). Placeholders without a matching argument stay as
+#'   written.
 #'
 #' @param template Character string with `{var}` placeholders.
 #' @param ... Named arguments to substitute into `template`.
@@ -114,12 +148,26 @@ fmt_list <- function(x, max_n = 5L) {
 #' @noRd
 fmt_msg <- function(template, ...) {
   args <- list(...)
-  res <- template
-  for (nm in names(args)) {
-    val <- as.character(args[[nm]])
-    res <- gsub(paste0("\\{", nm, "\\}"), val, res)
+  pattern <- "\\{([A-Za-z_][A-Za-z0-9_]*)(?::([a-z]+))?\\}"
+  hits <- gregexpr(pattern, template, perl = TRUE)
+  tokens <- regmatches(template, hits)[[1]]
+  if (length(tokens) == 0) {
+    return(template)
   }
-  res
+  filled <- vapply(
+    tokens,
+    function(tok) {
+      parts <- regmatches(tok, regexec(pattern, tok, perl = TRUE))[[1]]
+      if (parts[2] %in% names(args)) {
+        fmt_value(args[[parts[2]]], parts[3])
+      } else {
+        tok
+      }
+    },
+    character(1)
+  )
+  regmatches(template, hits) <- list(unname(filled))
+  template
 }
 
 #' @title Signal Formatted Error If Condition is Met
@@ -128,7 +176,8 @@ fmt_msg <- function(template, ...) {
 #'
 #' @param cond Logical scalar condition to check.
 #' @param template Error message template with `{var}` placeholders.
-#' @param ... Named values for placeholders.
+#' @param ... Named values for placeholders. Pass raw values; placeholders
+#'   format them (see `fmt_value()`). The condition keeps them in `fields`.
 #' @param class Custom error class.
 #' @keywords internal
 #' @noRd
@@ -136,7 +185,7 @@ stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
   if (isTRUE(cond)) {
     msg <- fmt_msg(template, ...)
     err <- structure(
-      list(message = msg, call = NULL),
+      list(message = msg, call = NULL, fields = list(...)),
       class = unique(c(class, "imumap_error", "error", "condition"))
     )
     stop(err)
@@ -147,7 +196,7 @@ stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
 #'
 #' @description Appends the formatted `template` to `failures` when `cond` is
 #'   `TRUE`, so a validator can report every failing check in a stage
-#'   together with `stop_failures()`.
+#'   together with a final `stop_fmt_if()` on the collected failures.
 #'
 #' @param failures character vector of failure messages so far.
 #' @param cond logical scalar condition to check.
@@ -159,39 +208,6 @@ stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
 #' @noRd
 add_failure_if <- function(failures, cond, template, ...) {
   if (isTRUE(cond)) c(failures, fmt_msg(template, ...)) else failures
-}
-
-#' @title Signal Collected Failures
-#'
-#' @description Signals one `imumap_error` for all `failures`, if any. A
-#'   single failure keeps its own message; several are listed under a
-#'   summary line. The condition carries the messages in `failures`.
-#'
-#' @param failures character vector of failure messages.
-#' @param context string naming the validator, e.g.
-#'   "`canonicalize_geography()`".
-#'
-#' @return `NULL`, invisibly, when `failures` is empty.
-#' @keywords internal
-#' @noRd
-stop_failures <- function(failures, context) {
-  if (length(failures) == 0) {
-    return(invisible(NULL))
-  }
-  msg <- if (length(failures) == 1) {
-    failures
-  } else {
-    fmt_msg(
-      ERR_MULTIPLE_FAILURES,
-      context = context,
-      count = length(failures),
-      problems = paste0("* ", failures, collapse = "\n")
-    )
-  }
-  stop(structure(
-    list(message = msg, call = NULL, failures = failures),
-    class = c("imumap_error", "error", "condition")
-  ))
 }
 
 #' @title Signal Formatted Message If Condition is Met
@@ -209,7 +225,7 @@ inform_fmt_if <- function(cond, template, ..., class = "imumap_message") {
   if (isTRUE(cond)) {
     msg <- fmt_msg(template, ...)
     m <- structure(
-      list(message = paste0(msg, "\n"), call = NULL),
+      list(message = paste0(msg, "\n"), call = NULL, fields = list(...)),
       class = unique(c(class, "imumap_message", "message", "condition"))
     )
     message(m)
@@ -230,7 +246,7 @@ warn_fmt_if <- function(cond, template, ..., class = "imumap_warning") {
   if (isTRUE(cond)) {
     msg <- fmt_msg(template, ...)
     w <- structure(
-      list(message = msg, call = NULL),
+      list(message = msg, call = NULL, fields = list(...)),
       class = unique(c(class, "imumap_warning", "warning", "condition"))
     )
     warning(w)

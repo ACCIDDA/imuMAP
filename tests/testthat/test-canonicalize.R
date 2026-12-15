@@ -81,11 +81,11 @@ test_that("canonicalize_geography reports every per-layer failure together", {
 
   err <- expect_error(
     canonicalize_geography(bad_src, bad_tgt),
-    "`canonicalize_geography\\(\\)` found 3 problems",
+    "`canonicalize_geography\\(\\)` found 3 problem\\(s\\)",
     class = "imumap_error"
   )
   expect_equal(
-    err$failures,
+    err$fields$failures,
     c(
       "missing (NA) IDs found in 'source'",
       "duplicate IDs found in 'source'",
@@ -98,7 +98,7 @@ test_that("canonicalize_geography reports every per-layer failure together", {
     canonicalize_geography(data.frame(id = "s1"), data.frame(id = "c1"))
   )
   expect_equal(
-    err$failures,
+    err$fields$failures,
     c(
       "argument `source` must be an 'sf' object",
       "argument `target` must be an 'sf' object"
@@ -169,7 +169,7 @@ test_that("canonicalize_geography reports overlap and enclosure failures togethe
 
   err <- expect_error(canonicalize_geography(src, overlapping))
   expect_equal(
-    err$failures,
+    err$fields$failures,
     c(
       "1 pair(s) of target polygons overlap: 'c1 & c2'",
       "1 source location(s) fall outside all target polygons: 's2'"

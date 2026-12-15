@@ -69,7 +69,13 @@ canonicalize_geography <- function(source, target) {
   for (r in names(layers)) {
     failures <- c(failures, check_layer(layers[[r]], r, expected_types[[r]]))
   }
-  stop_failures(failures, context)
+  stop_fmt_if(
+    length(failures) > 0,
+    ERR_MULTIPLE_FAILURES,
+    context = context,
+    count = length(failures),
+    failures = failures
+  )
 
   # make sure source and target CRS match
   if (sf::st_crs(source) != sf::st_crs(target)) {
@@ -95,9 +101,15 @@ canonicalize_geography <- function(source, target) {
     any(n_hits == 0),
     ERR_SOURCE_OUTSIDE_TARGET,
     count = sum(n_hits == 0),
-    ids = fmt_list(source$id[n_hits == 0])
+    ids = source$id[n_hits == 0]
   )
-  stop_failures(failures, context)
+  stop_fmt_if(
+    length(failures) > 0,
+    ERR_MULTIPLE_FAILURES,
+    context = context,
+    count = length(failures),
+    failures = failures
+  )
 
   structure(
     list(source = source, target = target),
@@ -190,7 +202,7 @@ check_layer <- function(x, name, expected) {
     mixed,
     ERR_MIXED_GEOMETRY,
     name = name,
-    found = fmt_list(types)
+    found = types
   )
   type_ok <- all(types %in% expected)
   failures <- add_failure_if(
@@ -199,7 +211,7 @@ check_layer <- function(x, name, expected) {
     ERR_GEOMETRY_TYPE,
     role = name,
     expected = paste(expected, collapse = " or "),
-    found = fmt_list(types)
+    found = types
   )
 
   # polygon layers must be valid (e.g. no self-intersecting rings)
@@ -210,7 +222,7 @@ check_layer <- function(x, name, expected) {
       any(!valid, na.rm = TRUE),
       ERR_INVALID_GEOMETRY,
       name = name,
-      ids = fmt_list(x$id[!valid & !is.na(valid)])
+      ids = x$id[!valid & !is.na(valid)]
     )
   }
 
@@ -265,7 +277,7 @@ check_overlaps <- function(x, name) {
     ERR_OVERLAPPING_POLYGONS,
     count = length(pairs),
     name = name,
-    pairs = fmt_list(pairs)
+    pairs = pairs
   )
 }
 
@@ -445,13 +457,13 @@ canonicalize_demography <- function(source, target, geography) {
     length(src_na_cols) > 0,
     WARN_MISSING_VALUES,
     name = "source",
-    cols = fmt_list(src_na_cols, max_n = Inf)
+    cols = src_na_cols
   )
   warn_fmt_if(
     length(tgt_na_cols) > 0,
     WARN_MISSING_VALUES,
     name = "target",
-    cols = fmt_list(tgt_na_cols, max_n = Inf)
+    cols = tgt_na_cols
   )
 
   # IDs must have the type the geography uses for the same role
@@ -523,7 +535,7 @@ canonicalize_demography <- function(source, target, geography) {
   stop_fmt_if(
     length(missing_in_tgt) > 0,
     ERR_UNMATCHED_AGE_GROUP,
-    groups = fmt_list(missing_in_tgt)
+    groups = missing_in_tgt
   )
 
   # warning if there are target age groups that are not in source age groups
@@ -531,7 +543,7 @@ canonicalize_demography <- function(source, target, geography) {
   warn_fmt_if(
     length(missing_in_src) > 0,
     WARN_UNUSED_TARGET_AGE_GROUP,
-    groups = fmt_list(missing_in_src)
+    groups = missing_in_src
   )
 
   # warning if some targets don't have a row for every target age group
@@ -546,7 +558,7 @@ canonicalize_demography <- function(source, target, geography) {
     length(incomplete) > 0,
     WARN_INCOMPLETE_AGE_GROUPS,
     count = length(incomplete),
-    ids = fmt_list(incomplete)
+    ids = incomplete
   )
 
   # check if sum of source counts (grouped by age group) <= sum of target
@@ -557,14 +569,14 @@ canonicalize_demography <- function(source, target, geography) {
   stop_fmt_if(
     length(exceeds) > 0,
     ERR_SOURCE_EXCEEDS_TARGET,
-    groups = fmt_list(paste0(
+    groups = paste0(
       exceeds,
       " (",
       src_tot[exceeds],
       " > ",
       tgt_tot[exceeds],
       ")"
-    ))
+    )
   )
 
   # drop the target coverage column (warned about above) so it doesn't mix
@@ -623,7 +635,7 @@ reconcile_ids <- function(dt, geo_ids, name) {
     ERR_DEMOGRAPHY_MISSING_IDS,
     name = name,
     count = length(missing_ids),
-    ids = fmt_list(missing_ids)
+    ids = missing_ids
   )
   extra_ids <- setdiff(dt$id, geo_ids)
   inform_fmt_if(
@@ -631,7 +643,7 @@ reconcile_ids <- function(dt, geo_ids, name) {
     MSG_DROPPED_DEMOGRAPHY_IDS,
     name = name,
     count = length(extra_ids),
-    ids = fmt_list(extra_ids)
+    ids = extra_ids
   )
   dt[dt$id %in% geo_ids]
 }
