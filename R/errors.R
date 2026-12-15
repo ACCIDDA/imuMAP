@@ -14,7 +14,6 @@ ERR_INVALID_KERNEL_PARAM <- paste0(
 ERR_UNNAMED_KERNEL_PARAM <- "all kernel parameters must be named"
 ERR_INVALID_WEIGHTS <- "argument `{arg}` must be an 'imumap_weights' object"
 ERR_INVALID_ALIGNMENT <- "unknown age alignment method '{method}'"
-ERR_MISSING_COVERAGE_COL <- "expected column '{col}' in coverage data"
 ERR_TIER_MISSING_NAME <- "allocation tier must have a non-empty 'name'"
 ERR_INVALID_TIER <- "argument `{arg}` must be an 'imumap_allocation_tier' object"
 ERR_DUPLICATE_TIER_NAME <- "duplicate tier names found: {names}"

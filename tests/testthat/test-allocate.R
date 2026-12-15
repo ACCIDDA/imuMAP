@@ -16,15 +16,15 @@ test_that("allocate calculates target counts and coverage rates accurately", {
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
-    vaccinated = c(90, 80),
-    total = c(100, 100)
+    count = c(100, 100),
+    coverage = c(0.9, 0.8)
   )
 
   res <- allocate(cov_data, w)
   expect_s3_class(res, "data.table")
+  expect_named(res, c("id", "count", "coverage"))
   expect_equal(res$id, c("c1", "c2"))
-  expect_equal(res$vaccinated, c(90, 80))
-  expect_equal(res$total, c(100, 100))
+  expect_equal(res$count, c(100, 100))
   expect_equal(res$coverage, c(0.9, 0.8))
 })
 
@@ -56,5 +56,21 @@ test_that("allocate validates weight object and column names", {
   expect_error(
     allocate(data.frame(id = "s1", coverage = 0.5), list()),
     "argument `weights` must be an 'imumap_weights' object"
+  )
+
+  gd <- make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf("c1", cx = 0, cy = 0)
+  )
+  w <- calc_allocation_weights(gd$geography, gd$demography, imumap_options())
+  expect_error(
+    allocate(data.frame(id = "s1", coverage = 0.5), w),
+    "expected column 'count' in 'coverage_data'",
+    class = "imumap_error"
+  )
+  expect_error(
+    allocate(data.frame(id = "s1", count = 10), w),
+    "expected column 'coverage' in 'coverage_data'",
+    class = "imumap_error"
   )
 })

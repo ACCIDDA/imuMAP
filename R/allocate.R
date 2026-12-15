@@ -5,14 +5,20 @@
 #'   An internal step of [reproject()].
 #'
 #' @param coverage_data a [data.frame()] of source-level values with column
-#'   `id` (matching `weights` source IDs) and either `vaccinated` and `total`,
-#'   `coverage` and `total`, or a value column alongside `draws_col`.
+#'   `id` (matching `weights` source IDs) and either `count` (source size,
+#'   e.g. school enrollment) and `coverage`, or a value column alongside
+#'   `draws_col`. Each `id` should appear once.
 #' @param weights an `imumap_weights` object from `calc_allocation_weights()`
 #'   or `calc_iterative_weights()`.
 #' @param draws_col string naming the posterior draws column, or `NULL` when
 #'   `coverage_data` holds no draws.
 #'
 #' @return a [data.table::data.table()] of allocated values by target `id`.
+#'   Without `draws_col`, it has columns:
+#'   - `id`: target ID.
+#'   - `count`: the source count allocated to the target.
+#'   - `coverage`: the count-weighted average of the coverage allocated to
+#'     the target, or `NA` where no source allocates to it.
 #'
 #' @importFrom stats setNames
 #' @importFrom data.table as.data.table data.table rbindlist
@@ -63,47 +69,30 @@ allocate <- function(coverage_data, weights, draws_col = NULL) {
     return(res_dt)
   }
 
-  # Standard count and rate allocation
-  has_counts <- all(c("vaccinated", "total") %in% names(cov_dt))
-  has_coverage <- "coverage" %in% names(cov_dt)
-
-  if (has_counts) {
-    vax_vec <- setNames(cov_dt$vaccinated, cov_dt$id)[src_ids]
-    tot_vec <- setNames(cov_dt$total, cov_dt$id)[src_ids]
-    vax_vec[is.na(vax_vec)] <- 0
-    tot_vec[is.na(tot_vec)] <- 0
-
-    tgt_vax <- as.numeric(Matrix::crossprod(w_mat, vax_vec))
-    tgt_tot <- as.numeric(Matrix::crossprod(w_mat, tot_vec))
-    tgt_cov <- ifelse(tgt_tot > 0, tgt_vax / tgt_tot, NA_real_)
-
-    res_dt <- data.table::data.table(
-      id = tgt_ids,
-      vaccinated = tgt_vax,
-      total = tgt_tot,
-      coverage = tgt_cov
-    )
-  } else if (has_coverage) {
-    cov_vec <- setNames(cov_dt$coverage, cov_dt$id)[src_ids]
-    tot_vec <- setNames(cov_dt$total, cov_dt$id)[src_ids]
-    cov_vec[is.na(cov_vec)] <- 0
-    tot_vec[is.na(tot_vec)] <- 0
-
-    tgt_num <- as.numeric(Matrix::crossprod(w_mat, cov_vec * tot_vec))
-    tgt_denom <- as.numeric(Matrix::crossprod(w_mat, tot_vec))
-    tgt_cov <- ifelse(tgt_denom > 0, tgt_num / tgt_denom, NA_real_)
-
-    res_dt <- data.table::data.table(
-      id = tgt_ids,
-      coverage = tgt_cov
-    )
-  } else {
+  # Standard allocation: spread each source's count over its targets with
+  # the weights, and give each target the count-weighted average of the
+  # coverage it receives
+  for (col in c("count", "coverage")) {
     stop_fmt_if(
-      TRUE,
-      ERR_MISSING_COVERAGE_COL,
-      col = "vaccinated/total or coverage"
+      !col %in% names(cov_dt),
+      ERR_MISSING_COLUMN,
+      col = col,
+      name = "coverage_data"
     )
   }
 
-  res_dt
+  count_vec <- setNames(cov_dt$count, cov_dt$id)[src_ids]
+  cov_vec <- setNames(cov_dt$coverage, cov_dt$id)[src_ids]
+  count_vec[is.na(count_vec)] <- 0
+  cov_vec[is.na(cov_vec)] <- 0
+
+  tgt_count <- as.numeric(Matrix::crossprod(w_mat, count_vec))
+  tgt_vax <- as.numeric(Matrix::crossprod(w_mat, cov_vec * count_vec))
+  tgt_cov <- ifelse(tgt_count > 0, tgt_vax / tgt_count, NA_real_)
+
+  data.table::data.table(
+    id = tgt_ids,
+    count = tgt_count,
+    coverage = tgt_cov
+  )
 }

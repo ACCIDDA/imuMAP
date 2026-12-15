@@ -123,15 +123,16 @@ test_that("calc_iterative_weights works with downstream allocate()", {
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
-    vaccinated = c(80, 90),
-    total = c(100, 100)
+    count = c(100, 100),
+    coverage = c(0.8, 0.9)
   )
 
   res_alloc <- allocate(cov_data, w)
   expect_s3_class(res_alloc, "data.table")
   expect_equal(res_alloc$id, c("c1", "c2"))
-  expect_equal(sum(res_alloc$vaccinated), 170)
-  expect_equal(sum(res_alloc$total), 200)
+  expect_equal(sum(res_alloc$count), 200)
+  # vaccinated children are conserved: 0.8 * 100 + 0.9 * 100
+  expect_equal(sum(res_alloc$count * res_alloc$coverage), 170)
 })
 
 test_that("print and summary methods for iterative weights produce formatted output", {
