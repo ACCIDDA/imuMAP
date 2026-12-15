@@ -13,7 +13,6 @@ ERR_INVALID_KERNEL_PARAM <- paste0(
 )
 ERR_UNNAMED_KERNEL_PARAM <- "all kernel parameters must be named"
 ERR_INVALID_WEIGHTS <- "argument `{arg}` must be an 'imumap_weights' object"
-ERR_NON_NUMERIC_POP <- "target demographic population must be numeric and non-negative"
 ERR_INVALID_ALIGNMENT <- "unknown age alignment method '{method}'"
 ERR_MISSING_COVERAGE_COL <- "expected column '{col}' in coverage data"
 ERR_TIER_MISSING_NAME <- "allocation tier must have a non-empty 'name'"
@@ -50,19 +49,22 @@ ERR_ID_TYPE_MISMATCH <- paste(
   "IDs have type '{expected}'"
 )
 ERR_INVALID_DF <- "argument `{arg}` must be a data frame"
-ERR_NON_NUMERIC_COUNT <- "source demographic count must be numeric and non-negative"
+ERR_INVALID_COUNT <- "column 'count' in '{name}' must be numeric and non-negative"
 ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
-ERR_NEGATIVE_AGE_GROUP <- "age groups in '{name}' must be non-negative"
-ERR_DUPLICATE_ID_AGE <- "duplicate id/age_group combinations found in '{name}'"
-ERR_UNMATCHED_AGE_GROUP <- "source age group(s) not found in target: {groups:list}"
+ERR_INVALID_AGE_BANDS <- paste(
+  "columns 'age_min' and 'age_max' in '{name}' must be numeric, with",
+  "'age_min' non-negative and 'age_max' at least 'age_min'"
+)
+ERR_DUPLICATE_ID_AGE <- "duplicate id/age band combinations found in '{name}'"
+ERR_UNMATCHED_AGE_GROUP <- "source age band(s) not found in target: {groups:list}"
 ERR_SOURCE_EXCEEDS_TARGET <- paste(
-  "source counts exceed target population for age group(s): {groups:list}"
+  "source counts exceed target counts for age band(s): {groups:list}"
 )
 
 # Canonicalization: warnings
 WARN_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
-WARN_UNUSED_TARGET_AGE_GROUP <- "target age group(s) not present in source: {groups:list}"
-WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age groups; add rows with population 0 if those groups are truly empty: {ids:list}"
+WARN_UNUSED_TARGET_AGE_GROUP <- "target age band(s) not present in source: {groups:list}"
+WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age bands; add rows with count 0 if those bands are truly empty: {ids:list}"
 WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols:all}"
 
 # Canonicalization: geography as the reference for demography

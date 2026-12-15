@@ -34,17 +34,17 @@
 #'   `county`).
 #' @param demography an `imumap_demography` object from
 #'   [canonicalize_demography()], or a list with elements `source` (a
-#'   [data.frame()] with columns `id`, `age_group`, `count`, and `coverage`)
-#'   and `target` (a [data.frame()] with columns `id`, `age_group`, and
-#'   `population`).
+#'   [data.frame()] with columns `id`, `age_min`, `age_max`, `count`, and
+#'   `coverage`) and `target` (a [data.frame()] with columns `id`, `age_min`,
+#'   `age_max`, and `count`).
 #' @param options an `imumap_options` object from [imumap_options()]
 #'   (default: `imumap_options()`).
 #'
 #' @return a [data.table::data.table()] with one row per target `id` and
-#'   source `age_group`, and columns:
-#'   - `id`: character target ID.
-#'   - `age_group`: character age group.
-#'   - `population`: the target population in that age group.
+#'   source age band, and columns:
+#'   - `id`: the target ID.
+#'   - `age_min`, `age_max`: the age band, inclusive.
+#'   - `population`: the target count in that age band.
 #'   - `count`: the source count allocated to the target.
 #'   - `coverage`: the allocated coverage, or `NA` where no source allocates
 #'     to the target.

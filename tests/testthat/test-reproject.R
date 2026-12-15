@@ -8,11 +8,12 @@ test_that("reproject is not implemented yet", {
       demography = list(
         source = data.frame(
           id = "s1",
-          age_group = 5,
+          age_min = 5,
+          age_max = 9,
           count = 10,
           coverage = 0.9
         ),
-        target = data.frame(id = "c1", age_group = 5, population = 100)
+        target = data.frame(id = "c1", age_min = 5, age_max = 9, count = 100)
       )
     ),
     "`reproject\\(\\)` is not implemented yet",

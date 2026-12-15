@@ -70,15 +70,22 @@ test_that("split_inputs sums target population over source age groups only", {
   )
   expect_warning(
     dem <- canonicalize_demography(
-      source = data.frame(id = "s1", age_group = 5, count = 10, coverage = 0.9),
+      source = data.frame(
+        id = "s1",
+        age_min = 5,
+        age_max = 9,
+        count = 10,
+        coverage = 0.9
+      ),
       target = data.frame(
         id = c("c1", "c1", "c2", "c2"),
-        age_group = c(5, 10, 5, 10),
-        population = c(100, 1, 200, 2)
+        age_min = c(5, 10, 5, 10),
+        age_max = c(9, 14, 9, 14),
+        count = c(100, 1, 200, 2)
       ),
       geography = geo
     ),
-    "target age group\\(s\\) not present in source: '10'"
+    "target age band\\(s\\) not present in source: '10-14'"
   )
   parts <- split_inputs(geo, dem)
 

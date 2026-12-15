@@ -380,47 +380,74 @@ is_source_target_list <- function(x) {
 
 #' @title Canonicalize Source and Target Demographic Data
 #'
-#' @description Validates the source (e.g. school) and target (e.g. CBG)
-#'   demographic tables against a geography and against each other.
+#' @description Checks the source (e.g. school) and target (e.g. CBG)
+#'   demographic tables against the geography and against each other, and
+#'   returns tables keyed to the geography's locations.
 #'
-#'   The geography is the reference. Every source and target ID in
-#'   `geography` must have demographic rows, or `canonicalize_demography()`
-#'   errors. Rows for IDs that `geography` lacks are dropped, with a message.
+#' @param source a [data.frame()] of source counts and coverage by age band,
+#'   with columns:
+#'   - `id`: location IDs, of the same type as the geography's source IDs.
+#'   - `age_min`, `age_max`: numbers giving the inclusive age band, with
+#'     `age_min` at least 0 and `age_max` at least `age_min`.
+#'   - `count`: non-negative numbers (a `population` column is accepted as
+#'     `count`).
+#'   - `coverage`: numbers from 0 to 1.
 #'
-#'   Source data must contain `id`, `count` (or `population`, which is
-#'   renamed to `count`), `coverage` and `age_group`. Target data must
-#'   contain `id`, `population` and `age_group`.
+#'   Other columns are kept.
+#' @param target a [data.frame()] of target counts by age band, with columns:
+#'   - `id`: location IDs, of the same type as the geography's target IDs.
+#'   - `age_min`, `age_max`: numbers giving the inclusive age band, with
+#'     `age_min` at least 0 and `age_max` at least `age_min`.
+#'   - `count`: non-negative numbers (a `population` column is accepted as
+#'     `count`).
 #'
-#'   Errors are raised for: a `geography` that is neither an
-#'   `imumap_geography` nor a list with `source` and `target`, any error from
-#'   canonicalizing such a list, non-data-frame inputs, missing required
-#'   columns, `id` columns whose type differs from the geography's `id`
-#'   columns (integer and double count as one numeric type), geography IDs
-#'   without demographic rows, non-numeric or negative
-#'   counts/populations, coverage outside \[0, 1\], negative numeric age
-#'   groups, duplicate `id`/`age_group` combinations, source age groups absent
-#'   from the target, and source counts that exceed the target population
-#'   within an age group.
-#'
-#'   Warnings are raised for: a `coverage` column in the target, target age
-#'   groups absent from the source, and missing values in any column.
-#'
-#' @param source a [data.frame()] of source counts and coverage by age group.
-#' @param target a [data.frame()] of target population counts by age group.
+#'   Other columns are kept, except `coverage`, which is dropped with a
+#'   warning.
 #' @param geography an `imumap_geography` object from
 #'   [canonicalize_geography()], or a list with `sf` elements `source` and
 #'   `target`, which `canonicalize_demography()` canonicalizes first.
 #'
-#' @return an `imumap_demography` object, a list with elements:
-#'   - `source`: a [data.table::data.table()] with columns `id`, `age_group`,
-#'     `count` and `coverage`, plus any other `source` columns, one row per
-#'     `id`/`age_group`.
-#'   - `target`: a [data.table::data.table()] with columns `id`, `age_group`
-#'     and `population`, plus any other `target` columns except `coverage`,
-#'     one row per `id`/`age_group`.
+#' @details
+#'   This step follows [canonicalize_geography()], whose result is the
+#'   `geography` argument. The geography is the reference for locations. Every source and target
+#'   location in `geography` must have demographic rows. Rows for locations
+#'   that `geography` lacks are dropped, with a message. Each row gives the
+#'   count for one location in one age band, from `age_min` to `age_max`
+#'   (inclusive), and source and target must use the same age bands.
 #'
-#'   In both, `id` keeps the type it has in the geography, `age_group` is
-#'   character, and only IDs in the geography remain.
+#'   The function raises errors for:
+#'   - a `geography` that is neither an `imumap_geography` nor a list with
+#'     `source` and `target` that can be converted to one, and any error from
+#'     canonicalizing such a list.
+#'   - non-data-frame inputs.
+#'   - missing required columns.
+#'   - `id` columns whose type differs from the geography's `id` columns
+#'     (integer and double count as one numeric type).
+#'   - geography locations without demographic rows.
+#'   - non-numeric or negative counts.
+#'   - coverage that is non-numeric or outside \[0, 1\].
+#'   - age bands that are non-numeric, negative, or have `age_min` above
+#'     `age_max`.
+#'   - duplicate `id`/age band combinations.
+#'   - source age bands absent from the target.
+#'   - source counts that exceed the target count within an age band.
+#'
+#'   It warns when:
+#'   - the target has a `coverage` column (the function ignores it).
+#'   - target age bands are absent from the source.
+#'   - target locations lack a row for some target age band.
+#'   - any column has missing values.
+#'
+#' @return an `imumap_demography` object, a list with elements:
+#'   - `source`: a [data.table::data.table()] with columns `id`, `age_min`,
+#'     `age_max`, `count` and `coverage`, plus any other `source` columns, one
+#'     row per `id` and age band.
+#'   - `target`: a [data.table::data.table()] with columns `id`, `age_min`,
+#'     `age_max` and `count`, plus any other `target` columns except
+#'     `coverage`, one row per `id` and age band.
+#'
+#'   In both, `id` keeps the type it has in the geography, and only IDs in the
+#'   geography remain.
 #'
 #' @examples
 #' pts <- sf::st_sfc(sf::st_point(c(0.5, 0.5)), sf::st_point(c(1, 1)), crs = 4326)
@@ -430,10 +457,10 @@ is_source_target_list <- function(x) {
 #'
 #' dem <- canonicalize_demography(
 #'   source = data.frame(
-#'     id = c("s1", "s2"), age_group = "5-9",
+#'     id = c("s1", "s2"), age_min = 5, age_max = 9,
 #'     count = c(40, 60), coverage = c(0.88, 0.93)
 #'   ),
-#'   target = data.frame(id = "c1", age_group = "5-9", population = 250),
+#'   target = data.frame(id = "c1", age_min = 5, age_max = 9, count = 250),
 #'   geography = list(source = src, target = tgt)
 #' )
 #'
@@ -446,16 +473,19 @@ canonicalize_demography <- function(source, target, geography) {
   stop_fmt_if(!is.data.frame(source), ERR_INVALID_DF, arg = "source")
   stop_fmt_if(!is.data.frame(target), ERR_INVALID_DF, arg = "target")
 
-  src <- data.table::as.data.table(source)
-  tgt <- data.table::as.data.table(target)
+  # copies, so renaming below never touches the caller's tables
+  src <- data.table::copy(data.table::as.data.table(source))
+  tgt <- data.table::copy(data.table::as.data.table(target))
 
-  # accept "population" as an alias for the source "count" column
-  if (!"count" %in% names(src) && "population" %in% names(src)) {
-    data.table::setnames(src, "population", "count")
+  # accept "population" as an alias for the "count" column
+  for (dt in list(src, tgt)) {
+    if (!"count" %in% names(dt) && "population" %in% names(dt)) {
+      data.table::setnames(dt, "population", "count")
+    }
   }
 
-  # check that columns id, count, coverage and age group are in the source
-  for (col in c("id", "count", "coverage", "age_group")) {
+  # check that the source has the required columns
+  for (col in c("id", "age_min", "age_max", "count", "coverage")) {
     stop_fmt_if(
       !col %in% names(src),
       ERR_MISSING_COLUMN,
@@ -464,8 +494,8 @@ canonicalize_demography <- function(source, target, geography) {
     )
   }
 
-  # check that columns id, population and age groups are in the target
-  for (col in c("id", "population", "age_group")) {
+  # check that the target has the required columns
+  for (col in c("id", "age_min", "age_max", "count")) {
     stop_fmt_if(
       !col %in% names(tgt),
       ERR_MISSING_COLUMN,
@@ -507,16 +537,16 @@ canonicalize_demography <- function(source, target, geography) {
   src <- reconcile_ids(src, geography$source$id, "source")
   tgt <- reconcile_ids(tgt, geography$target$id, "target")
 
-  # check if target population is numeric and non-negative
-  stop_fmt_if(
-    !is.numeric(tgt$population) || any(tgt$population < 0, na.rm = TRUE),
-    ERR_NON_NUMERIC_POP
-  )
-
-  # check if source count is numeric and non-negative - error if not
+  # counts must be numeric and non-negative
   stop_fmt_if(
     !is.numeric(src$count) || any(src$count < 0, na.rm = TRUE),
-    ERR_NON_NUMERIC_COUNT
+    ERR_INVALID_COUNT,
+    name = "source"
+  )
+  stop_fmt_if(
+    !is.numeric(tgt$count) || any(tgt$count < 0, na.rm = TRUE),
+    ERR_INVALID_COUNT,
+    name = "target"
   )
 
   # check that coverage in source is between 0 and 1; error message if not
@@ -527,42 +557,30 @@ canonicalize_demography <- function(source, target, geography) {
     name = "source"
   )
 
-  # check that age groups in source and target are non-negative - error if
-  # they are negative (only applies when age groups are stored as numbers;
-  # labels such as "5-9" are not checked)
-  stop_fmt_if(
-    is.numeric(src$age_group) && any(src$age_group < 0, na.rm = TRUE),
-    ERR_NEGATIVE_AGE_GROUP,
-    name = "source"
-  )
-  stop_fmt_if(
-    is.numeric(tgt$age_group) && any(tgt$age_group < 0, na.rm = TRUE),
-    ERR_NEGATIVE_AGE_GROUP,
-    name = "target"
-  )
+  # age bands must be numeric, non-negative and ordered
+  stop_fmt_if(!valid_age_bands(src), ERR_INVALID_AGE_BANDS, name = "source")
+  stop_fmt_if(!valid_age_bands(tgt), ERR_INVALID_AGE_BANDS, name = "target")
 
-  # make age groups in source and target as characters
-  src$age_group <- as.character(src$age_group)
-  tgt$age_group <- as.character(tgt$age_group)
-
-  # check that each id appears at most once per age group
+  # check that each id appears at most once per age band
   stop_fmt_if(
-    anyDuplicated(src[, c("id", "age_group")]) > 0,
+    anyDuplicated(src[, c("id", "age_min", "age_max")]) > 0,
     ERR_DUPLICATE_ID_AGE,
     name = "source"
   )
   stop_fmt_if(
-    anyDuplicated(tgt[, c("id", "age_group")]) > 0,
+    anyDuplicated(tgt[, c("id", "age_min", "age_max")]) > 0,
     ERR_DUPLICATE_ID_AGE,
     name = "target"
   )
 
-  # NA age groups are reported by the missing-value warning above, so they
+  # NA age bands are reported by the missing-value warning above, so they
   # are left out of the comparisons below
-  src_ages <- unique(stats::na.omit(src$age_group))
-  tgt_ages <- unique(stats::na.omit(tgt$age_group))
+  src_band <- age_band_label(src)
+  tgt_band <- age_band_label(tgt)
+  src_ages <- unique(stats::na.omit(src_band))
+  tgt_ages <- unique(stats::na.omit(tgt_band))
 
-  # check that all source age groups are in target age groups - error if not
+  # check that all source age bands are in target age bands - error if not
   missing_in_tgt <- setdiff(src_ages, tgt_ages)
   stop_fmt_if(
     length(missing_in_tgt) > 0,
@@ -570,7 +588,7 @@ canonicalize_demography <- function(source, target, geography) {
     groups = missing_in_tgt
   )
 
-  # warning if there are target age groups that are not in source age groups
+  # warning if there are target age bands that are not in source age bands
   missing_in_src <- setdiff(tgt_ages, src_ages)
   warn_fmt_if(
     length(missing_in_src) > 0,
@@ -578,10 +596,10 @@ canonicalize_demography <- function(source, target, geography) {
     groups = missing_in_src
   )
 
-  # warning if some targets don't have a row for every target age group
-  has_age <- !is.na(tgt$age_group)
+  # warning if some targets don't have a row for every target age band
+  has_age <- !is.na(tgt_band)
   ages_per_id <- tapply(
-    tgt$age_group[has_age],
+    tgt_band[has_age],
     tgt$id[has_age],
     function(a) length(unique(a))
   )
@@ -593,10 +611,10 @@ canonicalize_demography <- function(source, target, geography) {
     ids = incomplete
   )
 
-  # check if sum of source counts (grouped by age group) <= sum of target
-  # population (grouped by age group); error if not
-  src_tot <- tapply(src$count, src$age_group, sum, na.rm = TRUE)
-  tgt_tot <- tapply(tgt$population, tgt$age_group, sum, na.rm = TRUE)
+  # check if sum of source counts (grouped by age band) <= sum of target
+  # counts (grouped by age band); error if not
+  src_tot <- tapply(src$count, src_band, sum, na.rm = TRUE)
+  tgt_tot <- tapply(tgt$count, tgt_band, sum, na.rm = TRUE)
   exceeds <- names(src_tot)[src_tot > tgt_tot[names(src_tot)]]
   stop_fmt_if(
     length(exceeds) > 0,
@@ -623,7 +641,45 @@ canonicalize_demography <- function(source, target, geography) {
   )
 }
 
-#' @title Check a Demographic ID Type Against the Geography
+#' @title Check Demographic Age Bands
+#'
+#' @description Age bands are valid when `age_min` and `age_max` are numeric,
+#'   `age_min` is non-negative, and `age_max` is at least `age_min`. Missing
+#'   values are left to the missing-value warning.
+#'
+#' @param x a demographic [data.table::data.table()] with `age_min` and
+#'   `age_max` columns.
+#'
+#' @return `TRUE` if the age bands are valid, `FALSE` otherwise.
+#' @keywords internal
+#' @noRd
+valid_age_bands <- function(x) {
+  is.numeric(x$age_min) &&
+    is.numeric(x$age_max) &&
+    !any(x$age_min < 0 | x$age_max < x$age_min, na.rm = TRUE)
+}
+
+#' @title Label Demographic Age Bands
+#'
+#' @description Labels each row's age band as `"<age_min>-<age_max>"`, or `NA`
+#'   when either bound is missing. Equal bands get equal labels, so labels
+#'   compare bands across tables.
+#'
+#' @param x a demographic [data.table::data.table()] with `age_min` and
+#'   `age_max` columns.
+#'
+#' @return a character vector with one element per row of `x`.
+#' @keywords internal
+#' @noRd
+age_band_label <- function(x) {
+  ifelse(
+    is.na(x$age_min) | is.na(x$age_max),
+    NA_character_,
+    paste0(x$age_min, "-", x$age_max)
+  )
+}
+
+#' @title Check a Demographic ID Type Against the Geography"
 #'
 #' @description Errors when demographic IDs and geography IDs for one role
 #'   have different types. Integer and double count as one numeric type, so
@@ -698,8 +754,8 @@ print.imumap_demography <- function(x, ...) {
     "Targets:    ",
     length(unique(x$target$id)),
     "\n",
-    "Age groups: ",
-    paste(unique(x$source$age_group), collapse = ", "),
+    "Age bands:  ",
+    paste(unique(age_band_label(x$source)), collapse = ", "),
     "\n",
     sep = ""
   )
@@ -713,8 +769,8 @@ print.imumap_demography <- function(x, ...) {
 #'   [canonicalize_geography()] and [canonicalize_demography()] guarantee
 #'   and does not re-validate.
 #'
-#'   Populations sum over the age groups present in the source data: source
-#'   `count` per source ID and target `population` per target ID.
+#'   Populations sum over the age bands present in the source data: source
+#'   `count` per source ID and target `count` per target ID.
 #'
 #' @param geography an `imumap_geography` object.
 #' @param demography an `imumap_demography` object canonicalized against
@@ -742,11 +798,13 @@ split_inputs <- function(geography, demography) {
   )
   part_unit <- as.character(tgt$id)
 
-  src_ages <- unique(demography$source$age_group)
+  # target populations count only the source's age bands
+  src_ages <- unique(age_band_label(demography$source))
   src_count <- demography$source[, .(n = sum(count, na.rm = TRUE)), by = id]
-  tgt_pop <- demography$target[
-    age_group %in% src_ages,
-    .(n = sum(population, na.rm = TRUE)),
+  dem_tgt <- demography$target
+  tgt_pop <- dem_tgt[
+    age_band_label(dem_tgt) %in% src_ages,
+    .(n = sum(count, na.rm = TRUE)),
     by = id
   ]
 
