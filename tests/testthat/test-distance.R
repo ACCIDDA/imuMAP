@@ -63,7 +63,7 @@ test_that("split_inputs pairs layers with aligned populations", {
   expect_equal(parts$target_population, c(c1 = 100, c2 = 200))
 })
 
-test_that("split_inputs sums target population over source age groups only", {
+test_that("split_inputs sums populations over all age bands", {
   geo <- canonicalize_geography(
     points_sf("s1", x = 0, y = 0),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10))
@@ -73,7 +73,7 @@ test_that("split_inputs sums target population over source age groups only", {
       source = data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 10,
+        age_max = 15,
         count = 10,
         coverage = 0.9
       ),
@@ -85,11 +85,12 @@ test_that("split_inputs sums target population over source age groups only", {
       ),
       geography = geo
     ),
-    "target age band\\(s\\) not present in source: '\\[10, 15\\)'"
+    "no source age band equals target age band\\(s\\)"
   )
   parts <- split_inputs(geo, dem)
 
-  expect_equal(parts$target_population, c(c1 = 100, c2 = 200))
+  expect_equal(parts$source_count, c(s1 = 10))
+  expect_equal(parts$target_population, c(c1 = 101, c2 = 202))
 })
 
 test_that("internal steps key numeric IDs by name, not position", {

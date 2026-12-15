@@ -576,16 +576,6 @@ test_that("canonicalize_demography checks age bands", {
     canonicalize_demography(dup, tgt(age_min = 5, age_max = 10), geo),
     "duplicate id/age band combinations found in 'source'"
   )
-
-  # source and target bands must match exactly
-  expect_error(
-    canonicalize_demography(
-      src(age_min = 5, age_max = 10),
-      tgt(age_min = 5, age_max = 11),
-      geo
-    ),
-    "source age band\\(s\\) not found in target: '\\[5, 10\\)'"
-  )
 })
 
 test_that("canonicalize_demography leaves the caller's tables unchanged", {
@@ -693,4 +683,157 @@ test_that("canonicalize_demography errors on a missing age_min", {
     )),
     "column 'age_min' in 'source' must not have missing values"
   )
+})
+
+# Two sources inside one target, with a second, distant target; bands given as
+# data frames of age_min and age_max per location
+band_geo <- function() {
+  canonicalize_geography(
+    points_sf(c("s1", "s2"), x = c(0, 0.5), y = c(0, 0)),
+    squares_sf(c("c1", "c2"), cx = c(0, 10), cy = c(0, 0))
+  )
+}
+band_src <- function(id, age_min, age_max) {
+  data.frame(
+    id = id,
+    age_min = age_min,
+    age_max = age_max,
+    count = 1,
+    coverage = 0.9
+  )
+}
+band_tgt <- function(id, age_min, age_max) {
+  data.frame(id = id, age_min = age_min, age_max = age_max, count = 100)
+}
+even_tgt <- band_tgt(c("c1", "c2"), 5, 10)
+
+test_that("canonicalize_demography errors on overlapping or gapped bands", {
+  geo <- band_geo()
+  src <- band_src(c("s1", "s1", "s2", "s2"), c(0, 3, 0, 3), c(5, 8, 5, 8))
+  expect_error(
+    canonicalize_demography(src, even_tgt, geo),
+    "age bands overlap within location\\(s\\) in 'source': 's1', 's2'"
+  )
+
+  # a band nested inside another still overlaps it
+  nested <- band_src(
+    c("s1", "s1", "s1", "s2", "s2", "s2"),
+    c(0, 2, 3, 0, 2, 3),
+    c(10, 3, 5, 10, 3, 5)
+  )
+  expect_error(
+    canonicalize_demography(nested, even_tgt, geo),
+    "age bands overlap"
+  )
+
+  gapped <- band_src(c("s1", "s1", "s2", "s2"), c(0, 6, 0, 6), c(5, 10, 5, 10))
+  err <- expect_error(
+    canonicalize_demography(gapped, even_tgt, geo),
+    "age bands leave gaps within location\\(s\\) in 'source': 's1', 's2'"
+  )
+  expect_equal(err$fields$count, 1)
+})
+
+test_that("canonicalize_demography needs one age range and breakdown per table", {
+  geo <- band_geo()
+  tgt <- band_tgt(c("c1", "c2"), 5, 10)
+
+  different_range <- band_src(c("s1", "s2"), 0, c(10, 12))
+  expect_error(
+    canonicalize_demography(different_range, tgt, geo),
+    "locations in 'source' cover different age ranges: '\\[0, 10\\)', '\\[0, 12\\)'"
+  )
+
+  different_breakdown <- band_src(
+    c("s1", "s1", "s2"),
+    c(0, 5, 0),
+    c(5, 10, 10)
+  )
+  expect_error(
+    canonicalize_demography(different_breakdown, tgt, geo),
+    "locations in 'source' use 2 different age band breakdowns"
+  )
+
+  # the target is checked the same way, and all failures come together
+  bad_tgt <- band_tgt(c("c1", "c2", "c2"), c(5, 5, 7), c(10, 10, 12))
+  err <- expect_error(
+    canonicalize_demography(different_range, bad_tgt, geo),
+    "found 5 problem"
+  )
+  expect_match(err$fields$failures[1], "cover different age ranges")
+  expect_match(err$fields$failures[3], "age bands overlap within location")
+})
+
+test_that("canonicalize_demography needs the source to cover the target ages", {
+  geo <- band_geo()
+  src <- band_src(c("s1", "s2"), 5, 10)
+
+  expect_error(
+    canonicalize_demography(src, band_tgt(c("c1", "c2"), 0, 10), geo),
+    "source age range \\[5, 10\\) must cover target age range \\[0, 10\\)"
+  )
+  expect_error(
+    canonicalize_demography(src, band_tgt(c("c1", "c2"), 5, 11), geo),
+    "must cover target age range \\[5, 11\\)"
+  )
+})
+
+test_that("canonicalize_demography warns when source bands will be split", {
+  geo <- band_geo()
+
+  # identical bands: no warning
+  expect_no_warning(
+    canonicalize_demography(band_src(c("s1", "s2"), 5, 10), even_tgt, geo)
+  )
+
+  # a wider source band is split by the narrower target band
+  expect_warning(
+    dem <- canonicalize_demography(
+      band_src(c("s1", "s2"), 0, 18),
+      even_tgt,
+      geo
+    ),
+    "no source age band equals target age band\\(s\\) '\\[5, 10\\)'"
+  )
+  expect_equal(dem$source$age_max, c(18, 18))
+
+  # source and target may differ in breakdown; only unmatched target bands warn
+  src <- band_src(c("s1", "s1", "s2", "s2"), c(0, 10, 0, 10), c(10, 12, 10, 12))
+  tgt <- band_tgt(c("c1", "c1", "c2", "c2"), c(5, 10, 5, 10), c(10, 12, 10, 12))
+  w <- expect_warning(
+    canonicalize_demography(src, tgt, geo),
+    "'\\[5, 10\\)'"
+  )
+  expect_equal(w$fields$groups, "[5, 10)")
+})
+
+test_that("canonicalize_demography drops source bands outside the target ages", {
+  geo <- band_geo()
+  src <- band_src(
+    c("s1", "s1", "s1", "s2", "s2", "s2"),
+    c(0, 5, 10, 0, 5, 10),
+    c(5, 10, 18, 5, 10, 18)
+  )
+
+  # bands that end at, or start at, the target range edges are irrelevant
+  msg <- expect_message(
+    dem <- canonicalize_demography(src, even_tgt, geo),
+    "dropping 4 source row\\(s\\) with age bands outside the target age range \\[5, 10\\)"
+  )
+  expect_equal(msg$fields$bands, c("[0, 5)", "[10, 18)"))
+  expect_equal(dem$source$age_min, c(5, 5))
+  expect_equal(dem$source$age_max, c(10, 10))
+  expect_equal(dem$source$id, c("s1", "s2"))
+
+  # a band that only partly overlaps the target range stays
+  partial <- band_src(
+    c("s1", "s1", "s2", "s2"),
+    c(0, 8, 0, 8),
+    c(8, 18, 8, 18)
+  )
+  expect_warning(
+    dem2 <- canonicalize_demography(partial, even_tgt, geo),
+    "no source age band equals"
+  )
+  expect_equal(nrow(dem2$source), 4)
 })

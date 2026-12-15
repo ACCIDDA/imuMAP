@@ -57,15 +57,27 @@ ERR_INVALID_AGE_BANDS <- paste(
 )
 ERR_MISSING_AGE_MIN <- "column 'age_min' in '{name}' must not have missing values"
 ERR_DUPLICATE_ID_AGE <- "duplicate id/age band combinations found in '{name}'"
-ERR_UNMATCHED_AGE_GROUP <- "source age band(s) not found in target: {groups:list}"
+ERR_AGE_OVERLAP <- "age bands overlap within location(s) in '{name}': {ids:list}"
+ERR_AGE_GAP <- "age bands leave gaps within location(s) in '{name}': {ids:list}"
+ERR_AGE_RANGE_MISMATCH <- "locations in '{name}' cover different age ranges: {ranges:list}"
+ERR_AGE_BREAKDOWN_MISMATCH <- paste(
+  "locations in '{name}' use {count} different age band breakdowns; all",
+  "locations must share one"
+)
+ERR_SOURCE_NOT_COVERING_TARGET <- paste(
+  "source age range {source_range} must cover target age range",
+  "{target_range}"
+)
 ERR_SOURCE_EXCEEDS_TARGET <- paste(
   "source counts exceed target counts for age band(s): {groups:list}"
 )
 
 # Canonicalization: warnings
 WARN_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
-WARN_UNUSED_TARGET_AGE_GROUP <- "target age band(s) not present in source: {groups:list}"
-WARN_INCOMPLETE_AGE_GROUPS <- "{count} target ID(s) have no row for some age bands; add rows with count 0 if those bands are truly empty: {ids:list}"
+MSG_SPLIT_SOURCE_BANDS <- paste(
+  "no source age band equals target age band(s) {groups:list}; allocation",
+  "will split source bands"
+)
 WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols:all}"
 
 # Canonicalization: geography as the reference for demography
@@ -96,6 +108,10 @@ MSG_MULTIPART_TARGETS <- paste(
   "between them in proportion to area; to avoid this warning or divide the",
   "population differently, split these multipolygons (and their demographic",
   "data) into separate features with their own IDs before canonicalization"
+)
+MSG_DROPPED_SOURCE_AGE_BANDS <- paste(
+  "dropping {count} source row(s) with age bands outside the target age",
+  "range {target_range}: {bands:list}"
 )
 MSG_FILLED_AGE_MAX <- paste(
   "{count} row(s) in '{name}' have no 'age_max'; using 'age_min' + 1"

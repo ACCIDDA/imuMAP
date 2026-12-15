@@ -423,7 +423,10 @@ is_source_target_list <- function(x) {
 #'     `count`).
 #'   - `coverage`: numbers from 0 to 1.
 #'
-#'   Other columns are kept.
+#'   Within each location, the age bands must not overlap and must leave no
+#'   gaps. Every location must have the same age bands, so the table has one
+#'   age range and one breakdown. The source age range must cover the target
+#'   age range. Other columns are kept.
 #' @param target a [data.frame()] of target counts by age band, with columns:
 #'   - `id`: location IDs, of the same type as the geography's target IDs.
 #'   - `age_min`: non-negative numbers, with no missing values, giving the
@@ -434,8 +437,10 @@ is_source_target_list <- function(x) {
 #'   - `count`: non-negative numbers (a `population` column is accepted as
 #'     `count`).
 #'
-#'   Other columns are kept, except `coverage`, which is dropped with a
-#'   warning.
+#'   Within each location, the age bands must not overlap and must leave no
+#'   gaps. Every location must have the same age bands, so the table has one
+#'   age range and one breakdown, which may differ from the source's. Other
+#'   columns are kept, except `coverage`, which is dropped with a warning.
 #' @param geography an `imumap_geography` object from
 #'   [canonicalize_geography()], or a list with `sf` elements `source` and
 #'   `target`, which `canonicalize_demography()` canonicalizes first.
@@ -451,8 +456,15 @@ is_source_target_list <- function(x) {
 #'   count for one location in one age band, from `age_min` (inclusive) to
 #'   `age_max` (exclusive), as in `imuGAP`. For example, the band for ages 5 to
 #'   9 is `age_min = 5` and `age_max = 10`. When `age_max` is missing, the
-#'   function fills in `age_min + 1`, as in `imuGAP`, and informs you. Source
-#'   and target must use the same age bands.
+#'   function fills in `age_min + 1`, as in `imuGAP`, and informs you.
+#'
+#'   Source and target may use different age bands, but the source age range
+#'   must cover the target age range. Where a target band has no identical
+#'   source band, allocation will split a source band across target bands,
+#'   and the function warns. Source rows whose age band lies wholly outside
+#'   the target age range are dropped, with a message. Within each table, all
+#'   locations must currently share one breakdown into bands; future releases
+#'   may relax this.
 #'
 #'   The function raises errors for:
 #'   - a `geography` that is neither an `imumap_geography` nor a list with
@@ -471,19 +483,23 @@ is_source_target_list <- function(x) {
 #'   - age bands that are non-numeric, negative, or have `age_max` not above
 #'     `age_min`.
 #'   - duplicate `id`/age band combinations.
-#'   - source age bands absent from the target.
-#'   - source counts that exceed the target count within an age band.
+#'   - age bands that overlap, or leave gaps, within a location.
+#'   - locations in one table that cover different age ranges, or use
+#'     different breakdowns into bands.
+#'   - a source age range that does not cover the target age range.
+#'   - source counts that exceed the target count in an age band that both
+#'     share.
 #'
 #'   It warns when:
 #'   - the target has a `coverage` column (the function ignores it).
-#'   - target age bands are absent from the source.
-#'   - target locations lack a row for some target age band.
+#'   - a target age band has no identical source band, so allocation will
+#'     split source bands.
 #'   - any column has missing values.
 #'
 #' @return an `imumap_demography` object, a list with elements:
 #'   - `source`: a [data.table::data.table()] with columns `id`, `age_min`,
 #'     `age_max`, `count` and `coverage`, plus any other `source` columns, one
-#'     row per `id` and age band.
+#'     row per `id` and age band that overlaps the target age range.
 #'   - `target`: a [data.table::data.table()] with columns `id`, `age_min`,
 #'     `age_max` and `count`, plus any other `target` columns except
 #'     `coverage`, one row per `id` and age band.
@@ -619,41 +635,76 @@ canonicalize_demography <- function(source, target, geography) {
     name = "target"
   )
 
+  # age bands: each table must cover one age range, without overlaps or gaps,
+  # in one breakdown shared by all its locations; the source range must then
+  # cover the target range. Report every failing check of a stage together.
+  failures <- c(
+    check_age_structure(src, "source"),
+    check_age_structure(tgt, "target")
+  )
+  stop_fmt_if(
+    length(failures) > 0,
+    ERR_MULTIPLE_FAILURES,
+    context = "`canonicalize_demography()`",
+    count = length(failures),
+    failures = failures
+  )
+
+  src_range <- range_label(src)
+  tgt_range <- range_label(tgt)
+  failures <- add_failure_if(
+    character(),
+    min(src$age_min) > min(tgt$age_min) | max(src$age_max) < max(tgt$age_max),
+    ERR_SOURCE_NOT_COVERING_TARGET,
+    source_range = src_range,
+    target_range = tgt_range
+  )
+  stop_fmt_if(
+    length(failures) > 0,
+    ERR_MULTIPLE_FAILURES,
+    context = "`canonicalize_demography()`",
+    count = length(failures),
+    failures = failures
+  )
+
+  # source bands wholly outside the target age range cannot inform the target
+  irrelevant <- src$age_max <= min(tgt$age_min) |
+    src$age_min >= max(tgt$age_max)
+  inform_fmt_if(
+    any(irrelevant),
+    MSG_DROPPED_SOURCE_AGE_BANDS,
+    count = sum(irrelevant),
+    target_range = tgt_range,
+    bands = unique(age_band_label(src)[irrelevant])
+  )
+  src <- src[which(!irrelevant)]
+
+  # a target band with no identical source band means allocation splits a
+  # source band
   src_band <- age_band_label(src)
   tgt_band <- age_band_label(tgt)
-  src_ages <- unique(src_band)
-  tgt_ages <- unique(tgt_band)
-
-  # check that all source age bands are in target age bands - error if not
-  missing_in_tgt <- setdiff(src_ages, tgt_ages)
-  stop_fmt_if(
-    length(missing_in_tgt) > 0,
-    ERR_UNMATCHED_AGE_GROUP,
-    groups = missing_in_tgt
-  )
-
-  # warning if there are target age bands that are not in source age bands
-  missing_in_src <- setdiff(tgt_ages, src_ages)
+  split_bands <- setdiff(unique(tgt_band), unique(src_band))
   warn_fmt_if(
-    length(missing_in_src) > 0,
-    WARN_UNUSED_TARGET_AGE_GROUP,
-    groups = missing_in_src
+    length(split_bands) > 0,
+    MSG_SPLIT_SOURCE_BANDS,
+    groups = split_bands
   )
 
-  # warning if some targets don't have a row for every target age band
-  ages_per_id <- tapply(tgt_band, tgt$id, function(a) length(unique(a)))
-  incomplete <- names(ages_per_id)[ages_per_id < length(tgt_ages)]
-  warn_fmt_if(
-    length(incomplete) > 0,
-    WARN_INCOMPLETE_AGE_GROUPS,
-    count = length(incomplete),
-    ids = incomplete
+  # where source and target share a band, source counts cannot exceed target
+  # counts (grouped by age band); error if they do
+  shared <- intersect(unique(src_band), unique(tgt_band))
+  src_tot <- tapply(
+    src$count[src_band %in% shared],
+    src_band[src_band %in% shared],
+    sum,
+    na.rm = TRUE
   )
-
-  # check if sum of source counts (grouped by age band) <= sum of target
-  # counts (grouped by age band); error if not
-  src_tot <- tapply(src$count, src_band, sum, na.rm = TRUE)
-  tgt_tot <- tapply(tgt$count, tgt_band, sum, na.rm = TRUE)
+  tgt_tot <- tapply(
+    tgt$count[tgt_band %in% shared],
+    tgt_band[tgt_band %in% shared],
+    sum,
+    na.rm = TRUE
+  )
   exceeds <- names(src_tot)[src_tot > tgt_tot[names(src_tot)]]
   stop_fmt_if(
     length(exceeds) > 0,
@@ -713,6 +764,82 @@ fill_age_max <- function(x, name) {
     )
   }
   x
+}
+
+#' @title Check the Age Band Structure of a Demographic Table
+#'
+#' @description Collects every failure of the age band structure criteria of
+#'   [canonicalize_demography()] for one table: within each location, bands
+#'   must not overlap and must leave no gaps; all locations must cover the
+#'   same age range; and all locations must share one breakdown into bands.
+#'   Relies on valid bands (see `valid_age_bands()`).
+#'
+#' @param x a demographic [data.table::data.table()] with `id`, `age_min`
+#'   and `age_max` columns.
+#' @param name string naming the table in messages (`"source"` or `"target"`).
+#'
+#' @return a character vector of failure messages, empty if `x` passes.
+#' @keywords internal
+#' @noRd
+#' @autoglobal
+check_age_structure <- function(x, name) {
+  bands <- x[, c("id", "age_min", "age_max")]
+  data.table::setorder(bands, id, age_min, age_max)
+
+  # compare each band's start with the furthest end of the bands before it
+  bands[, prev_max := data.table::shift(cummax(age_max)), by = id]
+  overlapping <- unique(bands[age_min < prev_max, id])
+  gapped <- unique(bands[age_min > prev_max, id])
+
+  ranges <- bands[, .(lo = min(age_min), hi = max(age_max)), by = id]
+  range_labels <- unique(paste0("[", ranges$lo, ", ", ranges$hi, ")"))
+  breakdowns <- unique(
+    bands[, .(b = paste(age_min, age_max, collapse = ";")), by = id]$b
+  )
+
+  failures <- add_failure_if(
+    character(),
+    length(overlapping) > 0,
+    ERR_AGE_OVERLAP,
+    name = name,
+    ids = overlapping
+  )
+  failures <- add_failure_if(
+    failures,
+    length(gapped) > 0,
+    ERR_AGE_GAP,
+    name = name,
+    ids = gapped
+  )
+  failures <- add_failure_if(
+    failures,
+    length(range_labels) > 1,
+    ERR_AGE_RANGE_MISMATCH,
+    name = name,
+    ranges = range_labels
+  )
+  add_failure_if(
+    failures,
+    length(breakdowns) > 1,
+    ERR_AGE_BREAKDOWN_MISMATCH,
+    name = name,
+    count = length(breakdowns)
+  )
+}
+
+#' @title Label the Age Range of a Demographic Table
+#'
+#' @description Labels the age range a table covers as
+#'   `"[<min age_min>, <max age_max>)"`.
+#'
+#' @param x a demographic [data.table::data.table()] with `age_min` and
+#'   `age_max` columns.
+#'
+#' @return a string.
+#' @keywords internal
+#' @noRd
+range_label <- function(x) {
+  paste0("[", min(x$age_min), ", ", max(x$age_max), ")")
 }
 
 #' @title Check Demographic Age Bands
@@ -844,8 +971,8 @@ print.imumap_demography <- function(x, ...) {
 #'   [canonicalize_geography()] and [canonicalize_demography()] guarantee
 #'   and does not re-validate.
 #'
-#'   Populations sum over the age bands present in the source data: source
-#'   `count` per source ID and target `count` per target ID.
+#'   Populations sum over all age bands: source `count` per source ID and
+#'   target `count` per target ID.
 #'
 #' @param geography an `imumap_geography` object.
 #' @param demography an `imumap_demography` object canonicalized against
@@ -873,15 +1000,8 @@ split_inputs <- function(geography, demography) {
   )
   part_unit <- as.character(tgt$id)
 
-  # target populations count only the source's age bands
-  src_ages <- unique(age_band_label(demography$source))
   src_count <- demography$source[, .(n = sum(count, na.rm = TRUE)), by = id]
-  dem_tgt <- demography$target
-  tgt_pop <- dem_tgt[
-    age_band_label(dem_tgt) %in% src_ages,
-    .(n = sum(count, na.rm = TRUE)),
-    by = id
-  ]
+  tgt_pop <- demography$target[, .(n = sum(count, na.rm = TRUE)), by = id]
 
   # look totals up by ID name, whatever the ID type
   aligned <- function(totals, ids) {
