@@ -52,15 +52,16 @@
 #'     boundary counts as inside).
 #'
 #'   It also informs you when it transforms the source into the target's CRS,
-#'   and warns when a target feature has several polygons. The function
-#'   allocates to each such part separately, by its own centroid, and divides
-#'   the feature's population between its parts by area. To divide it
-#'   differently, split the feature into separate features with their own IDs
-#'   and divide the population between them yourself.
+#'   and warns when a target feature has several polygons. Later steps
+#'   split such a feature into its polygons automatically, allocating to each
+#'   by its own centroid and dividing the feature's population between them in
+#'   proportion to area. To avoid the warning, or to divide the population
+#'   differently, split these multipolygon locations (and their demographic
+#'   data) into separate features with their own IDs before canonicalization.
 #'
 #'   A projected CRS in metres (e.g. EPSG:32119 for North Carolina) is
-#'   recommended for `target`, so that geometry checks use planar geometry
-#'   and later distance calculations are in metres.
+#'   recommended for `target`: the overlap check treats coordinates as planar,
+#'   which is only meaningful for projected coordinates.
 #'
 #' @return an `imumap_geography` object, a list with elements:
 #'   - `source`: the `source` `sf` object, in `target`'s CRS.

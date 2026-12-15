@@ -497,7 +497,10 @@ test_that("canonicalize_geography warns about multi-part targets only", {
 
   w <- expect_warning(
     canonicalize_geography(src, multipart_targets()),
-    "1 target feature\\(s\\) have more than one polygon part: 'c1'.*by area.*split the multipolygon"
+    paste0(
+      "1 target feature\\(s\\) have more than one polygon part: 'c1'.*",
+      "in proportion to area.*before canonicalization"
+    )
   )
   expect_equal(w$fields$ids, "c1")
 })

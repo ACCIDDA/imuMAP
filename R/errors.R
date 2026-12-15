@@ -91,10 +91,10 @@ MSG_DROPPED_DEMOGRAPHY_IDS <- paste(
 
 MSG_MULTIPART_TARGETS <- paste(
   "{count} target feature(s) have more than one polygon part: {ids:list};",
-  "each part is allocated to separately, by its own centroid, with the",
-  "feature's population divided between its parts by area; to divide it",
-  "differently, split the multipolygon into separate features with their",
-  "own IDs and divide the population between them yourself"
+  "later steps split each into its polygons and divide its population",
+  "between them in proportion to area; to avoid this warning or divide the",
+  "population differently, split these multipolygons (and their demographic",
+  "data) into separate features with their own IDs before canonicalization"
 )
 MSG_TRANSFORMED_SOURCE_CRS <- paste(
   "transforming source geometries from CRS '{from}' to the target CRS '{to}'"
