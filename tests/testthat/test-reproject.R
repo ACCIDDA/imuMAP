@@ -9,11 +9,18 @@ edge_geography <- function() {
 
 edge_demography <- function() {
   list(
-    source = data.frame(id = "s1", age_group = 5, count = 100, coverage = 0.9),
+    source = data.frame(
+      id = "s1",
+      age_min = 5,
+      age_max = 6,
+      count = 100,
+      coverage = 0.9
+    ),
     target = data.frame(
       id = c("c1", "c2"),
-      age_group = 5,
-      population = c(100, 300)
+      age_min = 5,
+      age_max = 6,
+      count = c(100, 300)
     )
   )
 }
@@ -24,9 +31,13 @@ test_that("reproject allocates counts and coverage by target population", {
   res <- reproject(edge_geography(), edge_demography(), uniform)
 
   expect_s3_class(res, "data.table")
-  expect_named(res, c("id", "age_group", "population", "count", "coverage"))
+  expect_named(
+    res,
+    c("id", "age_min", "age_max", "population", "count", "coverage")
+  )
   expect_equal(res$id, c("c1", "c2"))
-  expect_equal(res$age_group, c("5", "5"))
+  expect_equal(res$age_min, c(5, 5))
+  expect_equal(res$age_max, c(6, 6))
   expect_equal(res$population, c(100, 300))
   expect_equal(res$count, c(25, 75))
   expect_equal(res$coverage, c(0.9, 0.9))
@@ -43,28 +54,59 @@ test_that("reproject accepts canonical inputs and gives the same result", {
   expect_identical(reproject(g, d, uniform), reproject(geo, dem, uniform))
 })
 
-test_that("reproject returns one row per target and source age group", {
+test_that("reproject returns one row per target and source age band", {
   dem <- list(
     source = data.frame(
       id = "s1",
-      age_group = c(5, 6),
+      age_min = c(5, 6),
+      age_max = c(6, 7),
       count = c(100, 50),
       coverage = c(0.9, 0.5)
     ),
     target = data.frame(
       id = c("c1", "c2", "c1", "c2"),
-      age_group = c(5, 5, 6, 6),
-      population = c(100, 300, 50, 50)
+      age_min = c(5, 5, 6, 6),
+      age_max = c(6, 6, 7, 7),
+      count = c(100, 300, 50, 50)
     )
   )
   res <- reproject(edge_geography(), dem, uniform)
 
   expect_equal(nrow(res), 4)
-  expect_equal(res$age_group, c("5", "5", "6", "6"))
-  expect_equal(res[age_group == "6"]$population, c(50, 50))
-  expect_equal(sum(res[age_group == "5"]$count), 100)
-  expect_equal(sum(res[age_group == "6"]$count), 50)
-  expect_equal(res[age_group == "6"]$coverage, c(0.5, 0.5))
+  expect_equal(res$age_min, c(5, 5, 6, 6))
+  expect_equal(res[age_min == 6]$population, c(50, 50))
+  expect_equal(sum(res[age_min == 5]$count), 100)
+  expect_equal(sum(res[age_min == 6]$count), 50)
+  expect_equal(res[age_min == 6]$coverage, c(0.5, 0.5))
+})
+
+test_that("reproject apportions target counts by overlap with a source band", {
+  # Source bands [0, 8) and [8, 18) both partly overlap the target band
+  # [5, 10), which a source band splits in proportion to the overlap
+  dem <- list(
+    source = data.frame(
+      id = "s1",
+      age_min = c(0, 8),
+      age_max = c(8, 18),
+      count = c(60, 40),
+      coverage = c(0.9, 0.5)
+    ),
+    target = data.frame(
+      id = c("c1", "c2"),
+      age_min = 5,
+      age_max = 10,
+      count = c(100, 300)
+    )
+  )
+  res <- suppressWarnings(reproject(edge_geography(), dem, uniform))
+
+  # ages 5 to 7 are 3/5 of the band, ages 8 and 9 are 2/5
+  expect_equal(res[age_min == 0]$population, c(60, 180))
+  expect_equal(res[age_min == 8]$population, c(40, 120))
+  expect_warning(
+    reproject(edge_geography(), dem, uniform),
+    "allocation will split source bands"
+  )
 })
 
 test_that("reproject mixes coverage from several sources by count", {
@@ -77,11 +119,17 @@ test_that("reproject mixes coverage from several sources by count", {
   dem <- list(
     source = data.frame(
       id = c("s1", "s2", "s3"),
-      age_group = 5,
+      age_min = 5,
+      age_max = 6,
       count = c(100, 100, 300),
       coverage = c(0.9, 0.8, 0.4)
     ),
-    target = data.frame(id = c("c1", "c2"), age_group = 5, population = 1000)
+    target = data.frame(
+      id = c("c1", "c2"),
+      age_min = 5,
+      age_max = 6,
+      count = 1000
+    )
   )
   opts <- imumap_options(
     kernel_options = kernel_options("uniform"),
@@ -99,8 +147,19 @@ test_that("reproject gives NA coverage to targets no source reaches", {
     target = squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10))
   )
   dem <- list(
-    source = data.frame(id = "s1", age_group = 5, count = 100, coverage = 0.9),
-    target = data.frame(id = c("c1", "c2"), age_group = 5, population = 100)
+    source = data.frame(
+      id = "s1",
+      age_min = 5,
+      age_max = 6,
+      count = 100,
+      coverage = 0.9
+    ),
+    target = data.frame(
+      id = c("c1", "c2"),
+      age_min = 5,
+      age_max = 6,
+      count = 100
+    )
   )
   opts <- imumap_options(
     kernel_options = kernel_options("uniform"),
@@ -125,11 +184,17 @@ test_that("reproject allocates tier by tier when options sets tiers", {
   dem <- list(
     source = data.frame(
       id = c("pub", "priv"),
-      age_group = 5,
+      age_min = 5,
+      age_max = 6,
       count = c(100, 50),
       coverage = c(0.9, 0.6)
     ),
-    target = data.frame(id = c("c1", "c2"), age_group = 5, population = 200)
+    target = data.frame(
+      id = c("c1", "c2"),
+      age_min = 5,
+      age_max = 6,
+      count = 200
+    )
   )
   opts <- imumap_options(
     tiers = list(
@@ -139,7 +204,10 @@ test_that("reproject allocates tier by tier when options sets tiers", {
   )
   res <- reproject(geo, dem, opts)
 
-  expect_named(res, c("id", "age_group", "population", "count", "coverage"))
+  expect_named(
+    res,
+    c("id", "age_min", "age_max", "population", "count", "coverage")
+  )
   expect_equal(sum(res$count), 150)
   expect_true(all(res$coverage >= 0.6 & res$coverage <= 0.9))
 })

@@ -11,7 +11,7 @@
 #'      geometry types, overlaps, and containment.
 #'   1. Canonicalizes `demography` against that geography with
 #'      [canonicalize_demography()] when it is a plain list. This checks
-#'      counts, coverage, and age groups, and drops rows for IDs the
+#'      counts, coverage, and age bands, and drops rows for IDs the
 #'      geography lacks. An `imumap_demography` is not canonicalized again,
 #'      but its IDs are always rechecked against the geography, because it
 #'      does not record which geography it was canonicalized against: the
@@ -43,8 +43,10 @@
 #' @return a [data.table::data.table()] with one row per target `id` and
 #'   source age band, and columns:
 #'   - `id`: the target ID.
-#'   - `age_min`, `age_max`: the age band `[age_min, age_max)`.
-#'   - `population`: the target count in that age band.
+#'   - `age_min`, `age_max`: the source age band `[age_min, age_max)`.
+#'   - `population`: the target count in that age band. A target band that
+#'     only partly overlaps the source band contributes in proportion to the
+#'     overlap, assuming ages are spread evenly within the band.
 #'   - `count`: the source count allocated to the target.
 #'   - `coverage`: the allocated coverage, or `NA` where no source allocates
 #'     to the target.
@@ -69,11 +71,11 @@
 #'   ),
 #'   demography = list(
 #'     source = data.frame(
-#'       id = c("s1", "s2"), age_group = "5",
+#'       id = c("s1", "s2"), age_min = 5, age_max = 10,
 #'       count = c(40, 60), coverage = c(0.9, 0.8)
 #'     ),
 #'     target = data.frame(
-#'       id = c("c1", "c2"), age_group = "5", population = c(100, 150)
+#'       id = c("c1", "c2"), age_min = 5, age_max = 10, count = c(100, 150)
 #'     )
 #'   ),
 #'   options = imumap_options(kernel_options = kernel_options("uniform"))
@@ -132,27 +134,31 @@ reproject <- function(
     calc_iterative_weights(geography, demography, options)
   }
 
-  # allocate source counts and coverage onto targets (for each age group)
+  # allocate source counts and coverage onto targets, one source age band at
+  # a time
   src <- demography$source
   tgt <- demography$target
-  age_groups <- unique(as.character(src$age_group))
+  bands <- unique(src[, c("age_min", "age_max")])
 
-  out <- data.table::rbindlist(lapply(age_groups, function(ag) {
+  out <- data.table::rbindlist(lapply(seq_len(nrow(bands)), function(i) {
+    lo <- bands$age_min[i]
+    hi <- bands$age_max[i]
     allocated <- allocate(
-      coverage_data = src[as.character(age_group) == ag],
+      coverage_data = src[age_min == lo & age_max == hi],
       weights = weights
     )
 
-    # target population in this age group 
-    tgt_ag <- tgt[as.character(age_group) == ag]
-    pop <- stats::setNames(tgt_ag$population, as.character(tgt_ag$id))
-    pop <- unname(pop[allocated$id])
-    #pop[is.na(pop)] <- 0 (set pop to 0 for targets without a row for the age group)
+    # target population in this band: each target band contributes in
+    # proportion to its overlap with the source band
+    overlap <- pmax(0, pmin(tgt$age_max, hi) - pmax(tgt$age_min, lo))
+    share <- overlap / (tgt$age_max - tgt$age_min)
+    pop <- tapply(tgt$count * share, as.character(tgt$id), sum)
 
     data.table::data.table(
       id = allocated$id,
-      age_group = ag,
-      population = pop,
+      age_min = lo,
+      age_max = hi,
+      population = unname(pop[allocated$id]),
       count = allocated$count,
       coverage = allocated$coverage
     )
