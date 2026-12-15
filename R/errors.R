@@ -74,6 +74,10 @@ ERR_INVALID_DEMOGRAPHY <- paste(
   "argument `{arg}` must be an 'imumap_demography' object (the output of",
   "canonicalize_demography()) or a list with elements 'source' and 'target'"
 )
+ERR_MULTIPOINT_GEOMETRY <- paste(
+  "'{name}' contains multipoint geometries: {ids:list}; split each into",
+  "single points with their own IDs, and divide any counts between them"
+)
 ERR_GEOMETRY_TYPE <- "{role} geometries must be {expected}; found: {found:list}"
 ERR_DEMOGRAPHY_MISSING_IDS <- paste(
   "{count} geography ID(s) have no rows in '{name}': {ids:list}"
@@ -83,9 +87,17 @@ MSG_DROPPED_DEMOGRAPHY_IDS <- paste(
   "geography: {ids:list}"
 )
 
+MSG_MULTIPART_TARGETS <- paste(
+  "{count} target feature(s) have more than one polygon part: {ids:list};",
+  "each part is allocated to separately, by its own centroid, with the",
+  "feature's population divided between its parts by area; to divide it",
+  "differently, split the multipolygon into separate features with their",
+  "own IDs and divide the population between them yourself"
+)
 MSG_TRANSFORMED_SOURCE_CRS <- paste(
   "transforming source geometries from CRS '{from}' to the target CRS '{to}'"
 )
+
 # Allocation options and projection
 ERR_INVALID_OPTIONS <- "argument `{arg}` must be an 'imumap_options' object"
 ERR_INVALID_MAX_DISTANCE <- "`max_distance` must be a single non-negative number"

@@ -159,3 +159,27 @@ test_that("print and summary methods for iterative weights produce formatted out
   expect_true(any(grepl("imuMAP Multi-Tier Allocation Summary", out_sum)))
   expect_true(any(grepl("tier_one", out_sum)))
 })
+
+test_that("calc_iterative_weights reports per feature for multi-part targets", {
+  gd <- suppressWarnings(make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    multipart_targets(),
+    src_count = 10,
+    tgt_pop = c(100, 300)
+  ))
+  opts <- imumap_options(
+    tiers = list(allocation_tier(
+      "all",
+      kernel_options = kernel_options("uniform")
+    ))
+  )
+  res <- calc_iterative_weights(gd$geography, gd$demography, opts)
+
+  expect_equal(res$target_ids, c("c1", "c2"))
+  expect_equal(dim(res$weights), c(1, 2))
+  expect_equal(as.numeric(Matrix::rowSums(res$weights)), 1)
+  expect_equal(res$diagnostics$target_id, c("c1", "c2"))
+  expect_equal(res$diagnostics$initial_capacity, c(100, 300))
+  expect_equal(names(res$residual_capacity), c("c1", "c2"))
+  expect_equal(dim(res$tier_results$all$flow), c(1, 2))
+})

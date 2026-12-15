@@ -76,6 +76,40 @@ test_that("canonicalize_geography errors on overlapping targets", {
   )
 })
 
+test_that("canonicalize_geography accepts non-overlapping multipolygon targets", {
+  src <- points_sf("s1", x = 0, y = 0)
+  tgt <- multisquares_sf(
+    c("c1", "c2"),
+    list(list(c(0, 0), c(10, 0)), list(c(20, 0), c(30, 0)))
+  )
+  expect_warning(
+    geo <- canonicalize_geography(src, tgt),
+    "2 target feature\\(s\\) have more than one polygon part: 'c1', 'c2'"
+  )
+  expect_s3_class(geo, "imumap_geography")
+})
+
+test_that("canonicalize_geography errors on overlap between multipolygons", {
+  src <- points_sf("s1", x = 0, y = 0)
+  tgt <- multisquares_sf(
+    c("c1", "c2"),
+    list(list(c(0, 0), c(10, 0)), list(c(0.5, 0), c(20, 0)))
+  )
+  expect_error(
+    canonicalize_geography(src, tgt),
+    "1 pair\\(s\\) of target polygons overlap: 'c1 & c2'"
+  )
+})
+
+test_that("canonicalize_geography errors on overlapping parts of one multipolygon", {
+  src <- points_sf("s1", x = 0, y = 0)
+  tgt <- multisquares_sf("c1", list(list(c(0, 0), c(0.5, 0))))
+  expect_error(
+    canonicalize_geography(src, tgt),
+    "invalid \\(e.g. self-intersecting\\) geometries.*'c1'"
+  )
+})
+
 test_that("canonicalize_geography errors on sources outside all targets", {
   src <- points_sf(c("s1", "s2"), x = c(0, 5), y = c(0, 5))
   tgt <- squares_sf("c1", cx = 0, cy = 0)
@@ -397,4 +431,32 @@ test_that("as_geography passes canonical geography through", {
   geo <- as_geography(list(source = src, target = tgt), "geography")
   expect_identical(geo, canonicalize_geography(src, tgt))
   expect_identical(as_geography(geo, "geography"), geo)
+})
+
+test_that("canonicalize_geography warns about multi-part targets only", {
+  src <- points_sf("s1", x = 0, y = 0)
+  single_part <- multisquares_sf("c1", list(list(c(0, 0))))
+  expect_no_warning(canonicalize_geography(src, single_part))
+
+  w <- expect_warning(
+    canonicalize_geography(src, multipart_targets()),
+    "1 target feature\\(s\\) have more than one polygon part: 'c1'.*by area.*split the multipolygon"
+  )
+  expect_equal(w$fields$ids, "c1")
+})
+
+test_that("canonicalize_geography asks for multipoint sources to be split", {
+  multi <- sf::st_sf(
+    id = "m1",
+    geometry = sf::st_sfc(
+      sf::st_multipoint(rbind(c(0, 0), c(0.5, 0.5))),
+      crs = 3857
+    )
+  )
+  err <- expect_error(
+    canonicalize_geography(multi, squares_sf("c1", cx = 0, cy = 0)),
+    "contains multipoint geometries: 'm1'; split each into single points"
+  )
+  # one actionable failure, not a second generic geometry-type failure
+  expect_equal(err$fields$count, 1)
 })

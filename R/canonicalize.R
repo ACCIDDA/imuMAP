@@ -117,6 +117,14 @@ canonicalize_geography <- function(source, target) {
     failures = failures
   )
 
+  n_parts <- count_parts(target)
+  warn_fmt_if(
+    any(n_parts > 1),
+    MSG_MULTIPART_TARGETS,
+    count = sum(n_parts > 1),
+    ids = target$id[n_parts > 1]
+  )
+
   structure(
     list(source = source, target = target),
     class = "imumap_geography"
@@ -153,6 +161,7 @@ check_valid_sf <- function(x, name, expected) {
   failures <- add_failure_if(failures, nrow(x) == 0, ERR_NO_ROWS, name = name)
 
   # id column: present, one atomic type, no NA, unique
+  has_valid_id <- "id" %in% names(x) && is.atomic(x$id) && is.null(dim(x$id))
   if (!("id" %in% names(x))) {
     failures <- add_failure_if(
       failures,
@@ -192,7 +201,8 @@ check_valid_sf <- function(x, name, expected) {
   )
 
   # geometry kinds: no mixing points and polygons, then the supported types
-  types <- unique(as.character(sf::st_geometry_type(x)))
+  geom_types <- as.character(sf::st_geometry_type(x))
+  types <- unique(geom_types)
   kinds <- unique(geometry_kind(types))
   mixed <- length(kinds) > 1
   failures <- add_failure_if(
@@ -202,10 +212,22 @@ check_valid_sf <- function(x, name, expected) {
     name = name,
     found = types
   )
-  type_ok <- all(types %in% expected)
+
+  # multipoints get their own, actionable message when points are expected
+  multipoint <- geom_types == "MULTIPOINT" & "POINT" %in% expected
+  if (any(multipoint)) {
+    failures <- add_failure_if(
+      failures,
+      TRUE,
+      ERR_MULTIPOINT_GEOMETRY,
+      name = name,
+      ids = if (has_valid_id) x$id[multipoint] else which(multipoint)
+    )
+    types <- setdiff(types, "MULTIPOINT")
+  }
   failures <- add_failure_if(
     failures,
-    !mixed && !type_ok,
+    !mixed && !all(types %in% expected),
     ERR_GEOMETRY_TYPE,
     role = name,
     expected = paste(expected, collapse = " or "),
@@ -225,6 +247,22 @@ check_valid_sf <- function(x, name, expected) {
   }
 
   failures
+}
+
+#' @title Count Polygon Parts per Feature
+#'
+#' @description Counts the polygons in each feature of a polygon layer: 1 for
+#'   a `POLYGON` (whatever its holes), the number of polygons in a
+#'   `MULTIPOLYGON`.
+#'
+#' @param x an `sf` layer of `POLYGON` and `MULTIPOLYGON` features.
+#'
+#' @return an integer vector with one element per row of `x`.
+#' @keywords internal
+#' @noRd
+count_parts <- function(x) {
+  is_multi <- as.character(sf::st_geometry_type(x)) == "MULTIPOLYGON"
+  ifelse(is_multi, lengths(sf::st_geometry(x)), 1L)
 }
 
 #' @title Classify Geometry Types by Kind
@@ -695,7 +733,14 @@ print.imumap_demography <- function(x, ...) {
 #' @autoglobal
 split_inputs <- function(geography, demography) {
   src <- geography$source
-  tgt <- geography$target
+  unit_ids <- as.character(geography$target$id)
+
+  # one target row per polygon part, so each part is allocated to by its own
+  # centroid; attributes repeat across the parts of a feature
+  tgt <- suppressWarnings(
+    sf::st_cast(sf::st_cast(geography$target, "MULTIPOLYGON"), "POLYGON")
+  )
+  part_unit <- as.character(tgt$id)
 
   src_ages <- unique(demography$source$age_group)
   src_count <- demography$source[, .(n = sum(count, na.rm = TRUE)), by = id]
@@ -713,10 +758,65 @@ split_inputs <- function(geography, demography) {
     stats::setNames(v, ids)
   }
 
+  # a feature's population is divided between its parts by area
+  unit_pop <- aligned(tgt_pop, unit_ids)
+  part_area <- as.numeric(sf::st_area(tgt))
+  unit_area <- tapply(part_area, factor(part_unit, levels = unit_ids), sum)
+  part_pop <- unname(
+    unit_pop[part_unit] * part_area / as.numeric(unit_area[part_unit])
+  )
+
   list(
     source = src,
     target = tgt,
     source_count = aligned(src_count, src$id),
-    target_population = aligned(tgt_pop, tgt$id)
+    target_population = stats::setNames(part_pop, part_unit),
+    target_units = unit_ids,
+    part_unit = part_unit
   )
+}
+
+#' @title Collapse Target Parts to Target Features
+#'
+#' @description Sums values held per target polygon part (the columns of a
+#'   matrix, or the elements of a vector) into one value per target feature,
+#'   in the order of the geography's target. Does not re-validate its input.
+#'
+#' @param x a numeric matrix with one column per part, or a numeric vector
+#'   with one element per part.
+#' @param parts the list returned by `split_inputs()`.
+#'
+#' @return a numeric matrix with one column per target feature, or a numeric
+#'   vector with one element per feature, named by feature ID.
+#' @keywords internal
+#' @noRd
+collapse_parts <- function(x, parts) {
+  idx <- match(parts$part_unit, parts$target_units)
+  if (is.matrix(x)) {
+    out <- t(rowsum(t(x), idx))
+    dimnames(out) <- list(rownames(x), parts$target_units)
+    out
+  } else {
+    stats::setNames(as.vector(rowsum(x, idx)), parts$target_units)
+  }
+}
+
+#' @title Expand Eligibility to Target Parts
+#'
+#' @description A logical eligibility matrix has one column per target
+#'   feature; this repeats each column for the parts of its feature. Any other
+#'   eligibility form is returned unchanged, since rules and predicates see
+#'   the part rows, which carry their feature's attributes.
+#'
+#' @param eligibility the `eligibility` element of validated options.
+#' @param parts the list returned by `split_inputs()`.
+#'
+#' @return `eligibility`, with matrix columns expanded to parts.
+#' @keywords internal
+#' @noRd
+expand_eligibility <- function(eligibility, parts) {
+  if (!is.matrix(eligibility)) {
+    return(eligibility)
+  }
+  eligibility[, match(parts$part_unit, parts$target_units), drop = FALSE]
 }

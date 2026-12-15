@@ -80,3 +80,56 @@ test_that("calc_allocation_weights applies option max_distance and eligibility",
   )
   expect_true(is.matrix(w_dense$weights))
 })
+
+test_that("weights for a multi-part target sum the weights of its parts", {
+  gravity <- imumap_options(
+    kernel_options = kernel_options("gravity", list(beta = 1))
+  )
+  src <- points_sf("s1", x = 0, y = 0)
+
+  multi <- suppressWarnings(make_inputs(
+    src,
+    multipart_targets(),
+    tgt_pop = c(100, 300)
+  ))
+  w_multi <- calc_allocation_weights(multi$geography, multi$demography, gravity)
+
+  # The same layout with each part as its own feature, sharing the
+  # population by area (4 : 12)
+  split <- make_inputs(
+    src,
+    rbind(
+      squares_sf("c1a", cx = -1, cy = 0),
+      squares_sf("c1b", cx = -1, cy = 5, r = sqrt(3)),
+      squares_sf("c2", cx = 1, cy = 0)
+    ),
+    tgt_pop = c(25, 75, 300)
+  )
+  w_split <- calc_allocation_weights(split$geography, split$demography, gravity)
+
+  expect_equal(w_multi$target_ids, c("c1", "c2"))
+  expect_equal(as.numeric(Matrix::rowSums(w_multi$weights)), 1)
+  expect_equal(
+    as.numeric(w_multi$weights["s1", "c1"]),
+    as.numeric(w_split$weights["s1", "c1a"] + w_split$weights["s1", "c1b"])
+  )
+  expect_equal(
+    as.numeric(w_multi$weights["s1", "c2"]),
+    as.numeric(w_split$weights["s1", "c2"])
+  )
+})
+
+test_that("a logical eligibility matrix applies to every part of a feature", {
+  gd <- suppressWarnings(make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    multipart_targets()
+  ))
+  opts <- imumap_options(
+    kernel_options = kernel_options("uniform"),
+    eligibility = matrix(c(FALSE, TRUE), nrow = 1)
+  )
+  w <- calc_allocation_weights(gd$geography, gd$demography, opts)
+
+  expect_equal(as.numeric(w$weights["s1", "c1"]), 0)
+  expect_equal(as.numeric(w$weights["s1", "c2"]), 1)
+})

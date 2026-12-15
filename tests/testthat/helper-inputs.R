@@ -27,6 +27,27 @@ squares_sf <- function(id, cx, cy, r = 1, ...) {
   sf::st_sf(id = id, ..., geometry = sf::st_sfc(geom, crs = 3857))
 }
 
+# Target multipolygons: one feature per element of `centres`, each a list of
+# (cx, cy) square centres with half-width r, or (cx, cy, r) for a part with
+# its own half-width
+multisquares_sf <- function(id, centres, r = 1, ...) {
+  square <- function(cx, cy, r) {
+    list(rbind(
+      c(cx - r, cy - r),
+      c(cx + r, cy - r),
+      c(cx + r, cy + r),
+      c(cx - r, cy + r),
+      c(cx - r, cy - r)
+    ))
+  }
+  geom <- lapply(centres, function(cs) {
+    sf::st_multipolygon(lapply(cs, function(ctr) {
+      square(ctr[1], ctr[2], if (length(ctr) > 2) ctr[3] else r)
+    }))
+  })
+  sf::st_sf(id = id, ..., geometry = sf::st_sfc(geom, crs = 3857))
+}
+
 # Canonical geography and demography with one age group: source counts,
 # target populations
 make_inputs <- function(
@@ -54,4 +75,15 @@ make_inputs <- function(
 # build it
 input_distances <- function(inputs, ...) {
   calc_distance_matrix(inputs$geography$source, inputs$geography$target, ...)
+}
+
+# A target layer with one two-part feature, c1 (squares at (-1, 0) and
+# (-1, 5), with half-widths 1 and sqrt(3), so areas 4 and 12), and one
+# single-polygon feature, c2 (square at (1, 0)); a source at the origin
+# touches c1's first part and c2
+multipart_targets <- function() {
+  rbind(
+    multisquares_sf("c1", list(list(c(-1, 0, 1), c(-1, 5, sqrt(3))))),
+    squares_sf("c2", cx = 1, cy = 0)
+  )
 }

@@ -40,7 +40,7 @@ calc_iterative_weights <- function(geography, demography, options) {
     parts$source,
     parts$target,
     max_distance = options$max_distance,
-    eligibility = options$eligibility
+    eligibility = expand_eligibility(options$eligibility, parts)
   )
 
   d_mat <- dist_matrix$matrix
@@ -153,6 +153,23 @@ calc_iterative_weights <- function(geography, demography, options) {
     )
   }
 
+  # Report per target feature: sum the results of each feature's polygon parts
+  w_composite <- collapse_parts(w_composite, parts)
+  current_target_capacity <- collapse_parts(current_target_capacity, parts)
+  tgt_pop_vec <- collapse_parts(tgt_pop_vec, parts)
+  for (nm in names(tier_results)) {
+    tr_res <- tier_results[[nm]]
+    if (is.null(tr_res)) {
+      next
+    }
+    tier_results[[nm]]$weights <- collapse_parts(tr_res$weights, parts)
+    tier_results[[nm]]$flow <- collapse_parts(tr_res$flow, parts)
+    tier_results[[nm]]$allocated_to_targets <- collapse_parts(
+      tr_res$allocated_to_targets,
+      parts
+    )
+  }
+
   if (isTRUE(options$sparse)) {
     w_out <- Matrix::Matrix(w_composite, sparse = TRUE)
   } else {
@@ -160,7 +177,7 @@ calc_iterative_weights <- function(geography, demography, options) {
   }
 
   diag_dt <- data.table::data.table(
-    target_id = tgt_ids,
+    target_id = parts$target_units,
     initial_capacity = tgt_pop_vec,
     residual_capacity = current_target_capacity,
     allocated_total = tgt_pop_vec - current_target_capacity
@@ -170,7 +187,7 @@ calc_iterative_weights <- function(geography, demography, options) {
     list(
       weights = w_out,
       source_ids = src_ids,
-      target_ids = tgt_ids,
+      target_ids = parts$target_units,
       normalized = TRUE,
       tiers = tiers,
       tier_results = tier_results,

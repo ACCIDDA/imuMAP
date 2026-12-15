@@ -103,3 +103,41 @@ test_that("internal steps key numeric IDs by name, not position", {
   expect_equal(w$target_ids, c("20", "10"))
   expect_equal(as.numeric(w$weights["s1", "10"]), 0.75)
 })
+
+test_that("split_inputs allocates to each polygon part, dividing by area", {
+  gd <- suppressWarnings(make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    multipart_targets(),
+    tgt_pop = c(100, 300)
+  ))
+  parts <- split_inputs(gd$geography, gd$demography)
+
+  expect_equal(nrow(parts$target), 3)
+  expect_equal(parts$part_unit, c("c1", "c1", "c2"))
+  expect_equal(parts$target_units, c("c1", "c2"))
+  # c1's population is divided between its parts by area (4 : 12)
+  expect_equal(unname(parts$target_population), c(25, 75, 300))
+
+  # distances are to each part's own centroid
+  d <- calc_distance_matrix(parts$source, parts$target)$matrix
+  expect_equal(unname(d[1, ]), c(1, sqrt(1 + 25), 1))
+})
+
+test_that("collapse_parts sums parts into features", {
+  gd <- suppressWarnings(make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    multipart_targets()
+  ))
+  parts <- split_inputs(gd$geography, gd$demography)
+
+  m <- matrix(1:3, nrow = 1, dimnames = list("s1", NULL))
+  expect_equal(
+    collapse_parts(m, parts),
+    matrix(
+      c(3, 3),
+      nrow = 1,
+      dimnames = list("s1", c("c1", "c2"))
+    )
+  )
+  expect_equal(collapse_parts(c(1, 2, 3), parts), c(c1 = 3, c2 = 3))
+})

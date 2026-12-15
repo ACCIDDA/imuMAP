@@ -26,13 +26,12 @@ calc_allocation_weights <- function(geography, demography, options) {
     parts$source,
     parts$target,
     max_distance = options$max_distance,
-    eligibility = options$eligibility
+    eligibility = expand_eligibility(options$eligibility, parts)
   )
   kernel_options <- options$kernel_options
 
   d <- dist_matrix$matrix
   src_ids <- dist_matrix$source_ids
-  tgt_ids <- dist_matrix$target_ids
 
   # Compute decay weights
   if (inherits(kernel_options, "imumap_kernel_options")) {
@@ -60,6 +59,9 @@ calc_allocation_weights <- function(geography, demography, options) {
   row_sums[row_sums == 0] <- 1 # Prevent division by zero
   w <- w / row_sums
 
+  # Sum the weights of each feature's polygon parts
+  w <- collapse_parts(w, parts)
+
   if (isTRUE(options$sparse)) {
     w_mat <- Matrix::Matrix(w, sparse = TRUE)
   } else {
@@ -70,7 +72,7 @@ calc_allocation_weights <- function(geography, demography, options) {
     list(
       weights = w_mat,
       source_ids = src_ids,
-      target_ids = tgt_ids,
+      target_ids = parts$target_units,
       normalized = TRUE,
       kernel_options = kernel_options
     ),
