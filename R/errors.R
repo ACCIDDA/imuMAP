@@ -83,6 +83,9 @@ MSG_DROPPED_DEMOGRAPHY_IDS <- paste(
   "geography: {ids:list}"
 )
 
+MSG_TRANSFORMED_SOURCE_CRS <- paste(
+  "transforming source geometries from CRS '{from}' to the target CRS '{to}'"
+)
 # Allocation options and projection
 ERR_INVALID_OPTIONS <- "argument `{arg}` must be an 'imumap_options' object"
 ERR_INVALID_MAX_DISTANCE <- "`max_distance` must be a single non-negative number"
@@ -179,6 +182,9 @@ fmt_msg <- function(template, ...) {
 #' @param ... Named values for placeholders. Pass raw values; placeholders
 #'   format them (see `fmt_value()`). The condition keeps them in `fields`.
 #' @param class Custom error class.
+#'
+#' @return `FALSE`, invisibly, when `cond` is not `TRUE`; otherwise this
+#'   signals an error and does not return.
 #' @keywords internal
 #' @noRd
 stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
@@ -190,6 +196,7 @@ stop_fmt_if <- function(cond, template, ..., class = "imumap_error") {
     )
     stop(err)
   }
+  invisible(FALSE)
 }
 
 #' @title Record a Formatted Failure If Condition is Met
@@ -219,6 +226,9 @@ add_failure_if <- function(failures, cond, template, ...) {
 #' @param template Message template with `{var}` placeholders.
 #' @param ... Named values for placeholders.
 #' @param class Custom message class.
+#'
+#' @return a logical scalar, invisibly: `TRUE` if the message was signaled,
+#'   so callers can take further action only when it was.
 #' @keywords internal
 #' @noRd
 inform_fmt_if <- function(cond, template, ..., class = "imumap_message") {
@@ -230,6 +240,7 @@ inform_fmt_if <- function(cond, template, ..., class = "imumap_message") {
     )
     message(m)
   }
+  invisible(isTRUE(cond))
 }
 
 #' @title Signal Formatted Warning If Condition is Met
@@ -240,6 +251,9 @@ inform_fmt_if <- function(cond, template, ..., class = "imumap_message") {
 #' @param template Warning message template with `{var}` placeholders.
 #' @param ... Named values for placeholders.
 #' @param class Custom warning class.
+#'
+#' @return a logical scalar, invisibly: `TRUE` if the warning was signaled,
+#'   so callers can take further action only when it was.
 #' @keywords internal
 #' @noRd
 warn_fmt_if <- function(cond, template, ..., class = "imumap_warning") {
@@ -251,4 +265,5 @@ warn_fmt_if <- function(cond, template, ..., class = "imumap_warning") {
     )
     warning(w)
   }
+  invisible(isTRUE(cond))
 }

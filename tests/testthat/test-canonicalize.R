@@ -22,8 +22,17 @@ test_that("canonicalize_geography reprojects source to match target CRS", {
   tgt <- squares_sf("c1", cx = 0, cy = 0, r = 1e5)
   src <- sf::st_transform(points_sf("s1", x = 0, y = 0), 4326)
 
-  res <- canonicalize_geography(src, tgt)
+  expect_message(
+    res <- canonicalize_geography(src, tgt),
+    "transforming source geometries from CRS"
+  )
   expect_equal(sf::st_crs(res$source), sf::st_crs(tgt))
+})
+
+test_that("canonicalize_geography is silent when CRS already match", {
+  tgt <- squares_sf("c1", cx = 0, cy = 0, r = 1e5)
+  src <- points_sf("s1", x = 0, y = 0)
+  expect_no_message(canonicalize_geography(src, tgt))
 })
 
 test_that("canonicalize_geography errors on missing sf class or columns", {

@@ -62,3 +62,16 @@ test_that("a single collected failure uses the same summary format", {
   )
   expect_equal(err$fields$count, 1)
 })
+
+test_that("fmt_if helpers return the condition outcome invisibly", {
+  expect_false(withVisible(stop_fmt_if(FALSE, "unused"))$visible)
+  expect_false(stop_fmt_if(FALSE, "unused"))
+
+  expect_false(inform_fmt_if(FALSE, "unused"))
+  expect_true(suppressMessages(inform_fmt_if(TRUE, "shown")))
+  expect_false(withVisible(inform_fmt_if(FALSE, "unused"))$visible)
+
+  expect_false(warn_fmt_if(FALSE, "unused"))
+  expect_true(suppressWarnings(warn_fmt_if(TRUE, "shown")))
+  expect_false(withVisible(warn_fmt_if(FALSE, "unused"))$visible)
+})

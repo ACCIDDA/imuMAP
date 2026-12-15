@@ -67,7 +67,7 @@ canonicalize_geography <- function(source, target) {
   # Stage 1: check each layer on its own
   failures <- character()
   for (r in names(layers)) {
-    failures <- c(failures, check_layer(layers[[r]], r, expected_types[[r]]))
+    failures <- c(failures, check_valid_sf(layers[[r]], r, expected_types[[r]]))
   }
   stop_fmt_if(
     length(failures) > 0,
@@ -79,6 +79,12 @@ canonicalize_geography <- function(source, target) {
 
   # make sure source and target CRS match
   if (sf::st_crs(source) != sf::st_crs(target)) {
+    inform_fmt_if(
+      TRUE,
+      MSG_TRANSFORMED_SOURCE_CRS,
+      from = sf::st_crs(source)$input,
+      to = sf::st_crs(target)$input
+    )
     source <- sf::st_transform(source, sf::st_crs(target))
   }
 
@@ -117,7 +123,7 @@ canonicalize_geography <- function(source, target) {
   )
 }
 
-#' @title Check One Spatial Layer
+#' @title Check One Spatial Layer Is a Valid sf
 #'
 #' @description Collects every failure of the per-layer criteria of
 #'   [canonicalize_geography()]: `sf` class, rows, `id` column, empty
@@ -133,7 +139,7 @@ canonicalize_geography <- function(source, target) {
 #' @return a character vector of failure messages, empty if `x` passes.
 #' @keywords internal
 #' @noRd
-check_layer <- function(x, name, expected) {
+check_valid_sf <- function(x, name, expected) {
   failures <- add_failure_if(
     character(),
     !inherits(x, "sf"),
@@ -147,36 +153,28 @@ check_layer <- function(x, name, expected) {
   failures <- add_failure_if(failures, nrow(x) == 0, ERR_NO_ROWS, name = name)
 
   # id column: present, one atomic type, no NA, unique
-  has_id <- "id" %in% names(x)
-  failures <- add_failure_if(
-    failures,
-    !has_id,
-    ERR_MISSING_COLUMN,
-    col = "id",
-    name = name
-  )
-  if (has_id) {
-    id_ok <- is.atomic(x$id) && is.null(dim(x$id))
+  if (!("id" %in% names(x))) {
     failures <- add_failure_if(
       failures,
-      !id_ok,
+      TRUE,
+      ERR_MISSING_COLUMN,
+      col = "id",
+      name = name
+    )
+  } else if (!(is.atomic(x$id) && is.null(dim(x$id)))) {
+    failures <- add_failure_if(
+      failures,
+      TRUE,
       ERR_INVALID_ID_TYPE,
       name = name,
       found = class(x$id)[1]
     )
-    if (id_ok) {
-      failures <- add_failure_if(
-        failures,
-        anyNA(x$id),
-        ERR_MISSING_ID,
-        name = name
-      )
-      failures <- add_failure_if(
-        failures,
-        anyDuplicated(x$id) > 0,
-        ERR_DUPLICATE_ID,
-        name = name
-      )
+  } else {
+    if (anyNA(x$id)) {
+      failures <- add_failure_if(failures, TRUE, ERR_MISSING_ID, name = name)
+    }
+    if (anyDuplicated(x$id) > 0) {
+      failures <- add_failure_if(failures, TRUE, ERR_DUPLICATE_ID, name = name)
     }
   }
 
