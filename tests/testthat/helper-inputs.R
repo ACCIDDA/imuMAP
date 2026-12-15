@@ -62,11 +62,16 @@ make_inputs <- function(
     source = data.frame(
       id = src$id,
       age_min = 5,
-      age_max = 9,
+      age_max = 10,
       count = src_count,
       coverage = coverage
     ),
-    target = data.frame(id = tgt$id, age_min = 5, age_max = 9, count = tgt_pop),
+    target = data.frame(
+      id = tgt$id,
+      age_min = 5,
+      age_max = 10,
+      count = tgt_pop
+    ),
     geography = geography
   )
   list(geography = geography, demography = demography)

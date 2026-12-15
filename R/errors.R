@@ -53,8 +53,9 @@ ERR_INVALID_COUNT <- "column 'count' in '{name}' must be numeric and non-negativ
 ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
 ERR_INVALID_AGE_BANDS <- paste(
   "columns 'age_min' and 'age_max' in '{name}' must be numeric, with",
-  "'age_min' non-negative and 'age_max' at least 'age_min'"
+  "'age_min' non-negative and 'age_max' greater than 'age_min'"
 )
+ERR_MISSING_AGE_MIN <- "column 'age_min' in '{name}' must not have missing values"
 ERR_DUPLICATE_ID_AGE <- "duplicate id/age band combinations found in '{name}'"
 ERR_UNMATCHED_AGE_GROUP <- "source age band(s) not found in target: {groups:list}"
 ERR_SOURCE_EXCEEDS_TARGET <- paste(
@@ -95,6 +96,9 @@ MSG_MULTIPART_TARGETS <- paste(
   "between them in proportion to area; to avoid this warning or divide the",
   "population differently, split these multipolygons (and their demographic",
   "data) into separate features with their own IDs before canonicalization"
+)
+MSG_FILLED_AGE_MAX <- paste(
+  "{count} row(s) in '{name}' have no 'age_max'; using 'age_min' + 1"
 )
 MSG_TRANSFORMED_SOURCE_CRS <- paste(
   "transforming source geometries from CRS '{from}' to the target CRS '{to}'"

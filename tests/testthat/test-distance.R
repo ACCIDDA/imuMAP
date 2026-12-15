@@ -73,19 +73,19 @@ test_that("split_inputs sums target population over source age groups only", {
       source = data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 10,
         coverage = 0.9
       ),
       target = data.frame(
         id = c("c1", "c1", "c2", "c2"),
         age_min = c(5, 10, 5, 10),
-        age_max = c(9, 14, 9, 14),
+        age_max = c(10, 15, 10, 15),
         count = c(100, 1, 200, 2)
       ),
       geography = geo
     ),
-    "target age band\\(s\\) not present in source: '10-14'"
+    "target age band\\(s\\) not present in source: '\\[10, 15\\)'"
   )
   parts <- split_inputs(geo, dem)
 

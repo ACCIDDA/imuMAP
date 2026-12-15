@@ -267,10 +267,10 @@ school_enrollment <- imuGAP::observations_sim[
 ]
 schools_k <- merge(schools_sim, school_enrollment, by = "id")[
   ,
-  .(id, count, coverage, age_min = 5L, age_max = 9L)
+  .(id, count, coverage, age_min = 5L, age_max = 10L)
 ]
 cbgs_k <- populations_cbgs_sim[
-  age_min <= 5 & age_max >= 5,
+  age_min <= 5 & age_max > 5,
   .(id, count = population, age_min, age_max)
 ]
 
@@ -345,7 +345,7 @@ obs_latest <- imuGAP::observations_sim[
 
 school_obs <- obs_latest[
   loc_id %in% geo_schools_sim$id,
-  .(id = loc_id, count = sample_n, coverage = positive / sample_n, age_min = 5L, age_max = 9L)
+  .(id = loc_id, count = sample_n, coverage = positive / sample_n, age_min = 5L, age_max = 10L)
 ]
 
 head(school_obs, n = 3)

@@ -20,7 +20,9 @@ county_names <- c("087" = "Scruggs", "099" = "Simone", "175" = "Watson")
 age_vars <- data.table(
   variable = sprintf("B01001_%03d", c(3:6, 27:30)),
   age_min = rep(c(0L, 5L, 10L, 15L), times = 2L),
-  age_max = rep(c(4L, 9L, 14L, 17L), times = 2L)
+  # ACS labels the bands "5 to 9 years" and so on; store them as the
+  # half-open bands [age_min, age_max) that `imuGAP` and `imuMAP` use
+  age_max = rep(c(5L, 10L, 15L, 18L), times = 2L)
 )
 
 acs <- get_acs(

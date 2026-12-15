@@ -414,8 +414,11 @@ is_source_target_list <- function(x) {
 #' @param source a [data.frame()] of source counts and coverage by age band,
 #'   with columns:
 #'   - `id`: location IDs, of the same type as the geography's source IDs.
-#'   - `age_min`, `age_max`: numbers giving the inclusive age band, with
-#'     `age_min` at least 0 and `age_max` at least `age_min`.
+#'   - `age_min`: non-negative numbers, with no missing values, giving the
+#'     inclusive start of the age band.
+#'   - `age_max`: numbers greater than `age_min`, giving the exclusive end of
+#'     the age band. This column is optional, and missing values (or a
+#'     missing column) mean `age_min + 1`.
 #'   - `count`: non-negative numbers (a `population` column is accepted as
 #'     `count`).
 #'   - `coverage`: numbers from 0 to 1.
@@ -423,8 +426,11 @@ is_source_target_list <- function(x) {
 #'   Other columns are kept.
 #' @param target a [data.frame()] of target counts by age band, with columns:
 #'   - `id`: location IDs, of the same type as the geography's target IDs.
-#'   - `age_min`, `age_max`: numbers giving the inclusive age band, with
-#'     `age_min` at least 0 and `age_max` at least `age_min`.
+#'   - `age_min`: non-negative numbers, with no missing values, giving the
+#'     inclusive start of the age band.
+#'   - `age_max`: numbers greater than `age_min`, giving the exclusive end of
+#'     the age band. This column is optional, and missing values (or a
+#'     missing column) mean `age_min + 1`.
 #'   - `count`: non-negative numbers (a `population` column is accepted as
 #'     `count`).
 #'
@@ -436,11 +442,17 @@ is_source_target_list <- function(x) {
 #'
 #' @details
 #'   This step follows [canonicalize_geography()], whose result is the
-#'   `geography` argument. The geography is the reference for locations. Every source and target
-#'   location in `geography` must have demographic rows. Rows for locations
-#'   that `geography` lacks are dropped, with a message. Each row gives the
-#'   count for one location in one age band, from `age_min` to `age_max`
-#'   (inclusive), and source and target must use the same age bands.
+#'   `geography` argument. The geography is the reference for locations, and
+#'   the two sides are matched separately: `source` `id`s against the
+#'   geography's source locations, and `target` `id`s against its target
+#'   locations. Every location in the geography must have rows in the
+#'   corresponding table, and rows for locations the corresponding geography
+#'   layer lacks are dropped, with a message. Each row gives the
+#'   count for one location in one age band, from `age_min` (inclusive) to
+#'   `age_max` (exclusive), as in `imuGAP`. For example, the band for ages 5 to
+#'   9 is `age_min = 5` and `age_max = 10`. When `age_max` is missing, the
+#'   function fills in `age_min + 1`, as in `imuGAP`, and informs you. Source
+#'   and target must use the same age bands.
 #'
 #'   The function raises errors for:
 #'   - a `geography` that is neither an `imumap_geography` nor a list with
@@ -448,13 +460,16 @@ is_source_target_list <- function(x) {
 #'     canonicalizing such a list.
 #'   - non-data-frame inputs.
 #'   - missing required columns.
-#'   - `id` columns whose type differs from the geography's `id` columns
-#'     (integer and double count as one numeric type).
-#'   - geography locations without demographic rows.
+#'   - `source` or `target` `id` columns whose type differs from the type of
+#'     the `id` column in the corresponding `geography` layer (integer and
+#'     double count as one numeric type).
+#'   - `geography` source or target locations that have no rows in the
+#'     corresponding `source` or `target` table.
 #'   - non-numeric or negative counts.
 #'   - coverage that is non-numeric or outside \[0, 1\].
-#'   - age bands that are non-numeric, negative, or have `age_min` above
-#'     `age_max`.
+#'   - missing `age_min` values.
+#'   - age bands that are non-numeric, negative, or have `age_max` not above
+#'     `age_min`.
 #'   - duplicate `id`/age band combinations.
 #'   - source age bands absent from the target.
 #'   - source counts that exceed the target count within an age band.
@@ -484,10 +499,10 @@ is_source_target_list <- function(x) {
 #'
 #' dem <- canonicalize_demography(
 #'   source = data.frame(
-#'     id = c("s1", "s2"), age_min = 5, age_max = 9,
+#'     id = c("s1", "s2"), age_min = 5, age_max = 10,
 #'     count = c(40, 60), coverage = c(0.88, 0.93)
 #'   ),
-#'   target = data.frame(id = "c1", age_min = 5, age_max = 9, count = 250),
+#'   target = data.frame(id = "c1", age_min = 5, age_max = 10, count = 250),
 #'   geography = list(source = src, target = tgt)
 #' )
 #'
@@ -512,7 +527,7 @@ canonicalize_demography <- function(source, target, geography) {
   }
 
   # check that the source has the required columns
-  for (col in c("id", "age_min", "age_max", "count", "coverage")) {
+  for (col in c("id", "age_min", "count", "coverage")) {
     stop_fmt_if(
       !col %in% names(src),
       ERR_MISSING_COLUMN,
@@ -522,7 +537,7 @@ canonicalize_demography <- function(source, target, geography) {
   }
 
   # check that the target has the required columns
-  for (col in c("id", "age_min", "age_max", "count")) {
+  for (col in c("id", "age_min", "count")) {
     stop_fmt_if(
       !col %in% names(tgt),
       ERR_MISSING_COLUMN,
@@ -530,6 +545,10 @@ canonicalize_demography <- function(source, target, geography) {
       name = "target"
     )
   }
+
+  # age_min is required; a missing age_max means age_min + 1
+  src <- fill_age_max(src, "source")
+  tgt <- fill_age_max(tgt, "target")
 
   # warning message if coverage column is in the target
   warn_fmt_if(
@@ -600,12 +619,10 @@ canonicalize_demography <- function(source, target, geography) {
     name = "target"
   )
 
-  # NA age bands are reported by the missing-value warning above, so they
-  # are left out of the comparisons below
   src_band <- age_band_label(src)
   tgt_band <- age_band_label(tgt)
-  src_ages <- unique(stats::na.omit(src_band))
-  tgt_ages <- unique(stats::na.omit(tgt_band))
+  src_ages <- unique(src_band)
+  tgt_ages <- unique(tgt_band)
 
   # check that all source age bands are in target age bands - error if not
   missing_in_tgt <- setdiff(src_ages, tgt_ages)
@@ -624,12 +641,7 @@ canonicalize_demography <- function(source, target, geography) {
   )
 
   # warning if some targets don't have a row for every target age band
-  has_age <- !is.na(tgt_band)
-  ages_per_id <- tapply(
-    tgt_band[has_age],
-    tgt$id[has_age],
-    function(a) length(unique(a))
-  )
+  ages_per_id <- tapply(tgt_band, tgt$id, function(a) length(unique(a)))
   incomplete <- names(ages_per_id)[ages_per_id < length(tgt_ages)]
   warn_fmt_if(
     length(incomplete) > 0,
@@ -668,11 +680,47 @@ canonicalize_demography <- function(source, target, geography) {
   )
 }
 
+#' @title Fill Missing Demographic Age Band Ends
+#'
+#' @description Replaces missing `age_max` values, or a missing `age_max`
+#'   column, with `age_min + 1`, and informs the user when it does. Errors if
+#'   `age_min` is non-numeric or has missing values.
+#'
+#' @param x a demographic [data.table::data.table()] with an `age_min` column.
+#' @param name string naming the table in messages (`"source"` or `"target"`).
+#'
+#' @return `x`, with a complete `age_max` column.
+#' @keywords internal
+#' @noRd
+fill_age_max <- function(x, name) {
+  stop_fmt_if(anyNA(x$age_min), ERR_MISSING_AGE_MIN, name = name)
+  stop_fmt_if(!is.numeric(x$age_min), ERR_INVALID_AGE_BANDS, name = name)
+
+  age_max <- if ("age_max" %in% names(x)) x$age_max else rep(NA, nrow(x))
+  unset <- is.na(age_max)
+  if (
+    inform_fmt_if(
+      any(unset),
+      MSG_FILLED_AGE_MAX,
+      name = name,
+      count = sum(unset)
+    )
+  ) {
+    data.table::set(
+      x,
+      j = "age_max",
+      value = ifelse(unset, x$age_min + 1, age_max)
+    )
+  }
+  x
+}
+
 #' @title Check Demographic Age Bands
 #'
-#' @description Age bands are valid when `age_min` and `age_max` are numeric,
-#'   `age_min` is non-negative, and `age_max` is at least `age_min`. Missing
-#'   values are left to the missing-value warning.
+#' @description Age bands `[age_min, age_max)` are valid when `age_min` and
+#'   `age_max` are numeric, `age_min` is non-negative, and `age_max` is greater
+#'   than `age_min`. Both columns are complete by this point, because
+#'   `fill_age_max()` runs first.
 #'
 #' @param x a demographic [data.table::data.table()] with `age_min` and
 #'   `age_max` columns.
@@ -683,12 +731,12 @@ canonicalize_demography <- function(source, target, geography) {
 valid_age_bands <- function(x) {
   is.numeric(x$age_min) &&
     is.numeric(x$age_max) &&
-    !any(x$age_min < 0 | x$age_max < x$age_min, na.rm = TRUE)
+    !any(x$age_min < 0 | x$age_max <= x$age_min, na.rm = TRUE)
 }
 
 #' @title Label Demographic Age Bands
 #'
-#' @description Labels each row's age band as `"<age_min>-<age_max>"`, or `NA`
+#' @description Labels each row's age band as `"[<age_min>, <age_max>)"`, or `NA`
 #'   when either bound is missing. Equal bands get equal labels, so labels
 #'   compare bands across tables.
 #'
@@ -702,7 +750,7 @@ age_band_label <- function(x) {
   ifelse(
     is.na(x$age_min) | is.na(x$age_max),
     NA_character_,
-    paste0(x$age_min, "-", x$age_max)
+    paste0("[", x$age_min, ", ", x$age_max, ")")
   )
 }
 

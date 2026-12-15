@@ -62,7 +62,8 @@ NULL
 #'   \item{id}{Census Block Group GEOID, matching `geo_cbgs_sim$id`.}
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{age_min}{integer lower bound of the age band, in years (inclusive).}
-#'   \item{age_max}{integer upper bound of the age band, in years (inclusive).}
+#'   \item{age_max}{integer upper bound of the age band, in years (exclusive),
+#'     so the band for ages 5 to 9 has `age_max = 10`.}
 #'   \item{population}{numeric population count in the age band.}
 #' }
 #'

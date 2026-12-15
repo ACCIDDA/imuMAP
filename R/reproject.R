@@ -43,7 +43,7 @@
 #' @return a [data.table::data.table()] with one row per target `id` and
 #'   source age band, and columns:
 #'   - `id`: the target ID.
-#'   - `age_min`, `age_max`: the age band, inclusive.
+#'   - `age_min`, `age_max`: the age band `[age_min, age_max)`.
 #'   - `population`: the target count in that age band.
 #'   - `count`: the source count allocated to the target.
 #'   - `coverage`: the allocated coverage, or `NA` where no source allocates

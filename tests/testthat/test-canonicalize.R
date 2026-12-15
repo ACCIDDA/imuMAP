@@ -252,14 +252,14 @@ test_that("canonicalize_demography returns checked source and target tables", {
     source = data.frame(
       id = "s1",
       age_min = 5,
-      age_max = 9,
+      age_max = 10,
       population = 40,
       coverage = 0.9
     ),
     target = data.frame(
       id = c("c1", "c2"),
       age_min = 5,
-      age_max = 9,
+      age_max = 10,
       population = c(100, 250)
     ),
     geography = geo
@@ -270,7 +270,7 @@ test_that("canonicalize_demography returns checked source and target tables", {
   expect_s3_class(dem$source, "data.table")
   expect_s3_class(dem$target, "data.table")
   expect_equal(dem$source$age_min, 5)
-  expect_equal(dem$source$age_max, 9)
+  expect_equal(dem$source$age_max, 10)
   expect_false("age_group" %in% names(dem$source))
   # A 'population' column is renamed to 'count', in source and target
   expect_equal(dem$source$count, 40)
@@ -288,14 +288,14 @@ test_that("canonicalize_demography canonicalizes a source and target list", {
   src_data <- data.frame(
     id = "s1",
     age_min = 5,
-    age_max = 9,
+    age_max = 10,
     count = 10,
     coverage = 0.9
   )
   tgt_data <- data.frame(
     id = c("c1", "c2"),
     age_min = 5,
-    age_max = 9,
+    age_max = 10,
     count = 100
   )
 
@@ -327,11 +327,11 @@ test_that("canonicalize_demography requires a geography or source/target list", 
   src_data <- data.frame(
     id = "s1",
     age_min = 5,
-    age_max = 9,
+    age_max = 10,
     count = 10,
     coverage = 0.9
   )
-  tgt_data <- data.frame(id = "c1", age_min = 5, age_max = 9, count = 100)
+  tgt_data <- data.frame(id = "c1", age_min = 5, age_max = 10, count = 100)
   expect_error(
     canonicalize_demography(
       src_data,
@@ -356,11 +356,11 @@ test_that("canonicalize_demography errors on geography IDs without rows", {
       source = data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 10,
         coverage = 0.9
       ),
-      target = data.frame(id = "c1", age_min = 5, age_max = 9, count = 100),
+      target = data.frame(id = "c1", age_min = 5, age_max = 10, count = 100),
       geography = one_to_two()
     ),
     "1 geography ID\\(s\\) have no rows in 'target': 'c2'"
@@ -373,14 +373,14 @@ test_that("canonicalize_demography drops rows for IDs outside the geography", {
       source = data.frame(
         id = c("s1", "s9"),
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = c(10, 20),
         coverage = 0.9
       ),
       target = data.frame(
         id = c("c1", "c2"),
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 100
       ),
       geography = one_to_two()
@@ -396,11 +396,11 @@ test_that("canonicalize_demography rejects invalid columns or values", {
     points_sf("s1", x = 0, y = 0),
     squares_sf("c1", cx = 0, cy = 0)
   )
-  tgt <- data.frame(id = "c1", age_min = 5, age_max = 9, count = 100)
+  tgt <- data.frame(id = "c1", age_min = 5, age_max = 10, count = 100)
 
   expect_error(
     canonicalize_demography(
-      data.frame(id = "s1", age_min = 5, age_max = 9, count = 10),
+      data.frame(id = "s1", age_min = 5, age_max = 10, count = 10),
       tgt,
       geo
     ),
@@ -411,7 +411,7 @@ test_that("canonicalize_demography rejects invalid columns or values", {
       data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 10,
         coverage = 1.5
       ),
@@ -425,11 +425,11 @@ test_that("canonicalize_demography rejects invalid columns or values", {
       data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 10,
         coverage = 0.9
       ),
-      data.frame(id = "c1", age_min = 5, age_max = 9, count = -5),
+      data.frame(id = "c1", age_min = 5, age_max = 10, count = -5),
       geo
     ),
     "column 'count' in 'target' must be numeric and non-negative"
@@ -439,14 +439,14 @@ test_that("canonicalize_demography rejects invalid columns or values", {
       data.frame(
         id = "s1",
         age_min = 5,
-        age_max = 9,
+        age_max = 10,
         count = 500,
         coverage = 0.9
       ),
       tgt,
       geo
     ),
-    "source counts exceed target counts for age band\\(s\\): '5-9 \\(500 > 100\\)'"
+    "source counts exceed target counts for age band\\(s\\): '\\[5, 10\\) \\(500 > 100\\)'"
   )
 })
 
@@ -458,7 +458,7 @@ test_that("canonicalize_demography requires ID types to match the geography", {
   src_data <- data.frame(
     id = "s1",
     age_min = 5,
-    age_max = 9,
+    age_max = 10,
     count = 10,
     coverage = 0.9
   )
@@ -466,7 +466,7 @@ test_that("canonicalize_demography requires ID types to match the geography", {
   # Integer and double IDs count as one numeric type
   dem <- canonicalize_demography(
     src_data,
-    data.frame(id = 1, age_min = 5, age_max = 9, count = 100),
+    data.frame(id = 1, age_min = 5, age_max = 10, count = 100),
     geo
   )
   expect_equal(dem$target$id, 1)
@@ -474,7 +474,7 @@ test_that("canonicalize_demography requires ID types to match the geography", {
   expect_error(
     canonicalize_demography(
       src_data,
-      data.frame(id = "1", age_min = 5, age_max = 9, count = 100),
+      data.frame(id = "1", age_min = 5, age_max = 10, count = 100),
       geo
     ),
     "'target' has type 'character', but the geography's target IDs have type 'numeric'"
@@ -533,30 +533,31 @@ test_that("canonicalize_demography checks age bands", {
   expect_error(
     canonicalize_demography(
       src(age_group = 5),
-      tgt(age_min = 5, age_max = 9),
+      tgt(age_min = 5, age_max = 10),
       geo
     ),
     "expected column 'age_min' in 'source'"
   )
   expect_error(
     canonicalize_demography(
-      src(age_min = 5, age_max = 9),
-      tgt(age_min = 5),
+      src(age_min = 5, age_max = 10),
+      tgt(age_max = 10),
       geo
     ),
-    "expected column 'age_max' in 'target'"
+    "expected column 'age_min' in 'target'"
   )
 
   # negative, reversed or non-numeric bands
   for (bad in list(
     list(age_min = -1, age_max = 4),
     list(age_min = 9, age_max = 5),
+    list(age_min = 5, age_max = 5),
     list(age_min = "5", age_max = "9")
   )) {
     expect_error(
       canonicalize_demography(
         do.call(src, bad),
-        tgt(age_min = 5, age_max = 9),
+        tgt(age_min = 5, age_max = 10),
         geo
       ),
       "columns 'age_min' and 'age_max' in 'source' must be numeric"
@@ -567,23 +568,23 @@ test_that("canonicalize_demography checks age bands", {
   dup <- data.frame(
     id = "s1",
     age_min = c(5, 5),
-    age_max = 9,
+    age_max = 10,
     count = 10,
     coverage = 0.9
   )
   expect_error(
-    canonicalize_demography(dup, tgt(age_min = 5, age_max = 9), geo),
+    canonicalize_demography(dup, tgt(age_min = 5, age_max = 10), geo),
     "duplicate id/age band combinations found in 'source'"
   )
 
   # source and target bands must match exactly
   expect_error(
     canonicalize_demography(
-      src(age_min = 5, age_max = 9),
-      tgt(age_min = 5, age_max = 10),
+      src(age_min = 5, age_max = 10),
+      tgt(age_min = 5, age_max = 11),
       geo
     ),
-    "source age band\\(s\\) not found in target: '5-9'"
+    "source age band\\(s\\) not found in target: '\\[5, 10\\)'"
   )
 })
 
@@ -595,15 +596,101 @@ test_that("canonicalize_demography leaves the caller's tables unchanged", {
   tgt <- data.table::data.table(
     id = "c1",
     age_min = 5,
-    age_max = 9,
+    age_max = 10,
     population = 100
   )
   dem <- canonicalize_demography(
-    data.frame(id = "s1", age_min = 5, age_max = 9, count = 10, coverage = 0.9),
+    data.frame(
+      id = "s1",
+      age_min = 5,
+      age_max = 10,
+      count = 10,
+      coverage = 0.9
+    ),
     tgt,
     geo
   )
 
   expect_named(tgt, c("id", "age_min", "age_max", "population"))
   expect_equal(dem$target$count, 100)
+})
+
+test_that("canonicalize_demography fills a missing age_max with age_min + 1", {
+  geo <- canonicalize_geography(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf("c1", cx = 0, cy = 0)
+  )
+  src <- data.frame(id = "s1", age_min = 5, count = 10, coverage = 0.9)
+  tgt <- data.frame(id = "c1", age_min = 5, age_max = NA, count = 100)
+
+  # a missing column and NA values (even all-NA logical) both fill, with a message
+  msgs <- list()
+  dem <- withCallingHandlers(
+    canonicalize_demography(src, tgt, geo),
+    message = function(m) {
+      msgs[[length(msgs) + 1]] <<- m
+      invokeRestart("muffleMessage")
+    }
+  )
+  expect_equal(dem$source$age_max, 6)
+  expect_equal(dem$target$age_max, 6)
+  expect_length(msgs, 2)
+  expect_match(
+    conditionMessage(msgs[[1]]),
+    "1 row\\(s\\) in 'source' have no 'age_max'; using 'age_min' \\+ 1"
+  )
+  expect_equal(msgs[[2]]$fields$name, "target")
+  expect_equal(msgs[[2]]$fields$count, 1)
+
+  # only the missing values fill; others keep their value
+  src2 <- data.frame(
+    id = "s1",
+    age_min = c(5, 6),
+    age_max = c(NA, 9),
+    count = c(10, 4),
+    coverage = 0.9
+  )
+  tgt2 <- data.frame(
+    id = "c1",
+    age_min = c(5, 6),
+    age_max = c(6, 9),
+    count = c(100, 50)
+  )
+  expect_message(
+    dem2 <- canonicalize_demography(src2, tgt2, geo),
+    "1 row\\(s\\) in 'source' have no 'age_max'"
+  )
+  expect_equal(dem2$source$age_max, c(6, 9))
+
+  # no message when nothing is filled, and no missing-value warning for it
+  expect_no_message(
+    canonicalize_demography(
+      data.frame(
+        id = "s1",
+        age_min = 5,
+        age_max = 6,
+        count = 10,
+        coverage = 0.9
+      ),
+      data.frame(id = "c1", age_min = 5, age_max = 6, count = 100),
+      geo
+    )
+  )
+  expect_no_warning(suppressMessages(canonicalize_demography(src, tgt, geo)))
+})
+
+test_that("canonicalize_demography errors on a missing age_min", {
+  geo <- canonicalize_geography(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf("c1", cx = 0, cy = 0)
+  )
+  tgt <- data.frame(id = "c1", age_min = 5, count = 100)
+  expect_error(
+    suppressMessages(canonicalize_demography(
+      data.frame(id = "s1", age_min = NA_real_, count = 10, coverage = 0.9),
+      tgt,
+      geo
+    )),
+    "column 'age_min' in 'source' must not have missing values"
+  )
 })
