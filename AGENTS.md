@@ -93,12 +93,23 @@ vaccination coverage estimates across spatial organizations and scales.
   - Favor class invariants (e.g. `inherits(x, "imumap_dist_matrix")`) over loose list
     inspection; constructors guarantee required fields.
 - **Roxygen**:
-  - Use Markdown roxygen with explicit `@title` and `@description` tags.
+  - Use Markdown roxygen with explicit `@title` and `@description` tags. `@title` is a one-line
+    summary of what the function does; `@description` is a few complete sentences saying what it
+    does, without lists or workflow guidance; `@details` holds the rules and behavior (checks,
+    errors, warnings, assumptions) and where the function fits in the workflow, using bullet
+    lists for enumerations; longer workflow guidance belongs in vignettes.
+  - Order roxygen tags as the help page renders them: `@title`, `@description`, `@param`,
+    `@details`, `@return`, `@examples`, so the source reads like the rendered page.
   - Mark functions using `data.table` non-standard evaluation with `@autoglobal`.
   - Mark unexported helpers with `@keywords internal` and `@noRd`.
   - `@param`: lead with a lowercase type using the minimal type that works (e.g.
     `a [data.frame()]`, `numeric vector`), end with a period, frame logical flags as questions,
-    and write defaults as `(default: <val>)`. Document `...` as forwarded or ignored.
+    and write defaults as `(default: <val>)`. Document `...` as forwarded or ignored. State
+    the precise structure an argument needs (e.g. required columns and their types) in the
+    `@param`, not in the description, and keep `@param` to requirements: examples belong in
+    `@details` or vignettes. For a reference argument, say what it defines for other inputs
+    (e.g. the set of required locations) from its own point of view, and leave mechanical
+    consequences such as type agreement to the function that enforces them.
   - `@return`: lead with `a <type>, ...` in lowercase; with shared `@rdname`, prefix each with
     the function name; state invisible returns explicitly; detail list elements as a bullet list.
   - Extend external generics with `@exportS3Method <pkg>::<generic>`; do not redefine them.
