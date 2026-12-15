@@ -41,12 +41,10 @@
 #'   (default: `imumap_options()`).
 #'
 #' @return a [data.table::data.table()] with one row per target `id` and
-#'   source age band, and columns:
+#'   target age band, and columns:
 #'   - `id`: the target ID.
-#'   - `age_min`, `age_max`: the source age band `[age_min, age_max)`.
-#'   - `population`: the target count in that age band. A target band that
-#'     only partly overlaps the source band contributes in proportion to the
-#'     overlap, assuming ages are spread evenly within the band.
+#'   - `age_min`, `age_max`: the target age band `[age_min, age_max)`.
+#'   - `population`: the target count in that age band.
 #'   - `count`: the source count allocated to the target.
 #'   - `coverage`: the allocated coverage, or `NA` where no source allocates
 #'     to the target.
@@ -134,11 +132,11 @@ reproject <- function(
     calc_iterative_weights(geography, demography, options)
   }
 
-  # allocate source counts and coverage onto targets, one source age band at
-  # a time
+  # allocate source counts and coverage onto targets, one age band at a time;
+  # canonicalization has aligned the source bands to the target bands
   src <- demography$source
   tgt <- demography$target
-  bands <- unique(src[, c("age_min", "age_max")])
+  bands <- unique(tgt[, c("age_min", "age_max")])
 
   out <- data.table::rbindlist(lapply(seq_len(nrow(bands)), function(i) {
     lo <- bands$age_min[i]
@@ -147,18 +145,13 @@ reproject <- function(
       coverage_data = src[age_min == lo & age_max == hi],
       weights = weights
     )
-
-    # target population in this band: each target band contributes in
-    # proportion to its overlap with the source band
-    overlap <- pmax(0, pmin(tgt$age_max, hi) - pmax(tgt$age_min, lo))
-    share <- overlap / (tgt$age_max - tgt$age_min)
-    pop <- tapply(tgt$count * share, as.character(tgt$id), sum)
+    pop <- tgt[age_min == lo & age_max == hi]
 
     data.table::data.table(
       id = allocated$id,
       age_min = lo,
       age_max = hi,
-      population = unname(pop[allocated$id]),
+      population = pop$count[match(allocated$id, pop$id)],
       count = allocated$count,
       coverage = allocated$coverage
     )

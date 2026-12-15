@@ -80,9 +80,9 @@ test_that("reproject returns one row per target and source age band", {
   expect_equal(res[age_min == 6]$coverage, c(0.5, 0.5))
 })
 
-test_that("reproject apportions target counts by overlap with a source band", {
-  # Source bands [0, 8) and [8, 18) both partly overlap the target band
-  # [5, 10), which a source band splits in proportion to the overlap
+test_that("reproject allocates on the target bands after aligning the source", {
+  # Source bands [0, 8) and [8, 18) are split at the target band [5, 10) and
+  # merged into it: counts 60 * 3/8 + 40 * 2/10, coverage weighted by count
   dem <- list(
     source = data.frame(
       id = "s1",
@@ -98,14 +98,19 @@ test_that("reproject apportions target counts by overlap with a source band", {
       count = c(100, 300)
     )
   )
-  res <- suppressWarnings(reproject(edge_geography(), dem, uniform))
+  res <- suppressWarnings(suppressMessages(
+    reproject(edge_geography(), dem, uniform)
+  ))
 
-  # ages 5 to 7 are 3/5 of the band, ages 8 and 9 are 2/5
-  expect_equal(res[age_min == 0]$population, c(60, 180))
-  expect_equal(res[age_min == 8]$population, c(40, 120))
+  expect_equal(nrow(res), 2)
+  expect_equal(res$age_min, c(5, 5))
+  expect_equal(res$age_max, c(10, 10))
+  expect_equal(res$population, c(100, 300))
+  expect_equal(sum(res$count), 30.5)
+  expect_equal(res$coverage, rep((22.5 * 0.9 + 8 * 0.5) / 30.5, 2))
   expect_warning(
-    reproject(edge_geography(), dem, uniform),
-    "allocation will split source bands"
+    suppressMessages(reproject(edge_geography(), dem, uniform)),
+    "splitting source age band"
   )
 })
 
