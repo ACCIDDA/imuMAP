@@ -408,8 +408,9 @@ is_source_target_list <- function(x) {
 #' @title Canonicalize Source and Target Demographic Data
 #'
 #' @description Checks the source (e.g. school) and target (e.g. CBG)
-#'   demographic tables against the geography and against each other, and
-#'   returns tables keyed to the geography's locations.
+#'   demographic tables against the geography and against each other, aligns
+#'   the source age bands to the target age bands, and returns tables keyed to
+#'   the geography's locations.
 #'
 #' @param source a [data.frame()] of source counts and coverage by age band,
 #'   with columns:
@@ -459,12 +460,22 @@ is_source_target_list <- function(x) {
 #'   function fills in `age_min + 1`, as in `imuGAP`, and informs you.
 #'
 #'   Source and target may use different age bands, but the source age range
-#'   must cover the target age range. Where a target band has no identical
-#'   source band, allocation will split a source band across target bands,
-#'   and the function warns. Source rows whose age band lies wholly outside
-#'   the target age range are dropped, with a message. Within each table, all
-#'   locations must currently share one breakdown into bands; future releases
-#'   may relax this.
+#'   must cover the target age range. Source rows whose age band lies wholly
+#'   outside the target age range are dropped, with a message. The function
+#'   then gives the source the target's bands in two steps:
+#'   1. Split: each source band is split at every target band boundary inside
+#'      it. Its count is divided between the pieces in proportion to their age
+#'      span, assuming ages are spread evenly within the band, and its
+#'      coverage stays the same. Pieces outside the target age range are
+#'      dropped. The function warns when it splits a band.
+#'   1. Merge: within each location, the pieces inside each target band are
+#'      merged. Counts are summed, and coverage is the average weighted by
+#'      count (a plain mean if the counts sum to zero). Other `source` columns
+#'      describe a location, so each must have one value per location, and
+#'      the merged rows carry it.
+#'
+#'   Within each table, all locations must currently share one breakdown into
+#'   bands; future releases may relax this.
 #'
 #'   The function raises errors for:
 #'   - a `geography` that is neither an `imumap_geography` nor a list with
@@ -487,25 +498,26 @@ is_source_target_list <- function(x) {
 #'   - locations in one table that cover different age ranges, or use
 #'     different breakdowns into bands.
 #'   - a source age range that does not cover the target age range.
-#'   - source counts that exceed the target count in an age band that both
-#'     share.
+#'   - `source` columns other than the standard ones that take more than one
+#'     value within a location.
+#'   - source counts that exceed the target count in an age band, once the
+#'     source is aligned.
 #'
 #'   It warns when:
 #'   - the target has a `coverage` column (the function ignores it).
-#'   - a target age band has no identical source band, so allocation will
-#'     split source bands.
+#'   - a source age band is split to match the target age bands.
 #'   - any column has missing values.
 #'
 #' @return an `imumap_demography` object, a list with elements:
 #'   - `source`: a [data.table::data.table()] with columns `id`, `age_min`,
-#'     `age_max`, `count` and `coverage`, plus any other `source` columns, one
-#'     row per `id` and age band that overlaps the target age range.
+#'     `age_max`, `count` and `coverage`, plus any other `source` columns whose
+#'     values survive merging, with one row per `id` and target age band.
 #'   - `target`: a [data.table::data.table()] with columns `id`, `age_min`,
 #'     `age_max` and `count`, plus any other `target` columns except
 #'     `coverage`, one row per `id` and age band.
 #'
-#'   In both, `id` keeps the type it has in the geography, and only IDs in the
-#'   geography remain.
+#'   In both, `id` keeps the type it has in the geography, only IDs in the
+#'   geography remain, and the age bands are the target's.
 #'
 #' @examples
 #' pts <- sf::st_sfc(sf::st_point(c(0.5, 0.5)), sf::st_point(c(1, 1)), crs = 4326)
@@ -640,7 +652,8 @@ canonicalize_demography <- function(source, target, geography) {
   # cover the target range. Report every failing check of a stage together.
   failures <- c(
     check_age_structure(src, "source"),
-    check_age_structure(tgt, "target")
+    check_age_structure(tgt, "target"),
+    check_location_columns(src, "source")
   )
   stop_fmt_if(
     length(failures) > 0,
@@ -679,32 +692,21 @@ canonicalize_demography <- function(source, target, geography) {
   )
   src <- src[which(!irrelevant)]
 
-  # a target band with no identical source band means allocation splits a
-  # source band
+  # align the source to the target bands: split source bands at the target
+  # band boundaries, then merge the pieces within each target band
+  aligned <- align_source(src, tgt)
+  warn_fmt_if(
+    length(aligned$split_bands) > 0,
+    MSG_SPLIT_SOURCE_BANDS,
+    groups = aligned$split_bands
+  )
+  src <- aligned$source
+
+  # source counts cannot exceed target counts in an age band; error if they do
   src_band <- age_band_label(src)
   tgt_band <- age_band_label(tgt)
-  split_bands <- setdiff(unique(tgt_band), unique(src_band))
-  warn_fmt_if(
-    length(split_bands) > 0,
-    MSG_SPLIT_SOURCE_BANDS,
-    groups = split_bands
-  )
-
-  # where source and target share a band, source counts cannot exceed target
-  # counts (grouped by age band); error if they do
-  shared <- intersect(unique(src_band), unique(tgt_band))
-  src_tot <- tapply(
-    src$count[src_band %in% shared],
-    src_band[src_band %in% shared],
-    sum,
-    na.rm = TRUE
-  )
-  tgt_tot <- tapply(
-    tgt$count[tgt_band %in% shared],
-    tgt_band[tgt_band %in% shared],
-    sum,
-    na.rm = TRUE
-  )
+  src_tot <- tapply(src$count, src_band, sum, na.rm = TRUE)
+  tgt_tot <- tapply(tgt$count, tgt_band, sum, na.rm = TRUE)
   exceeds <- names(src_tot)[src_tot > tgt_tot[names(src_tot)]]
   stop_fmt_if(
     length(exceeds) > 0,
@@ -766,6 +768,99 @@ fill_age_max <- function(x, name) {
   x
 }
 
+#' @title Align Source Age Bands to Target Age Bands
+#'
+#' @description Gives the source the target's age bands in two steps. First,
+#'   each source band is split at every target band boundary inside it, with
+#'   its count divided between the pieces in proportion to their age span and
+#'   its coverage kept. Pieces outside the target age range are dropped. Then
+#'   the pieces within each target band are merged per location, summing the
+#'   counts and averaging the coverage weighted by count (a plain mean if the
+#'   counts sum to zero). Other columns carry their one value per location.
+#'   Relies on the invariants that `canonicalize_demography()` has checked: contiguous
+#'   bands, with a source age range that covers the target's.
+#'
+#' @param src the source [data.table::data.table()], with `id`, `age_min`,
+#'   `age_max`, `count` and `coverage` columns.
+#' @param tgt the target [data.table::data.table()], with `age_min` and
+#'   `age_max` columns.
+#'
+#' @return a list with elements:
+#'   - `source`: the aligned source, one row per `id` and target band.
+#'   - `split_bands`: labels of the source bands that were split, or had ages
+#'     outside the target range cut off.
+#'
+#' @keywords internal
+#' @noRd
+#' @autoglobal
+align_source <- function(src, tgt) {
+  tgt_bands <- unique(tgt[, c("age_min", "age_max")])
+  data.table::setorder(tgt_bands, age_min)
+  cuts <- sort(unique(c(tgt_bands$age_min, tgt_bands$age_max)))
+  range_lo <- min(cuts)
+  range_hi <- max(cuts)
+
+  # split each source band at the cuts inside it
+  pieces <- data.table::rbindlist(lapply(seq_len(nrow(src)), function(i) {
+    pts <- sort(unique(c(
+      src$age_min[i],
+      cuts[cuts > src$age_min[i] & cuts < src$age_max[i]],
+      src$age_max[i]
+    )))
+    data.table::data.table(
+      row = i,
+      piece_min = pts[-length(pts)],
+      piece_max = pts[-1]
+    )
+  }))
+  cut_off <- pieces[piece_min < range_lo | piece_max > range_hi, unique(row)]
+  split_rows <- union(pieces[, .N, by = row][N > 1, row], cut_off)
+  pieces <- pieces[piece_min >= range_lo & piece_max <= range_hi]
+
+  split <- src[pieces$row]
+  share <- (pieces$piece_max - pieces$piece_min) /
+    (split$age_max - split$age_min)
+  split[, count := count * share]
+  band <- findInterval(pieces$piece_min, tgt_bands$age_min)
+  split[, `:=`(
+    age_min = tgt_bands$age_min[band],
+    age_max = tgt_bands$age_max[band]
+  )]
+
+  # merge the pieces within each target band, location by location
+  # other columns describe a location (one value per location, checked by
+  # check_location_columns()), so each carries its first value
+  keep <- setdiff(
+    names(src),
+    c("id", "age_min", "age_max", "count", "coverage")
+  )
+  merged <- split[,
+    c(
+      list(
+        count = sum(count),
+        coverage = if (sum(count) == 0) {
+          mean(coverage)
+        } else {
+          sum(coverage * count) / sum(count)
+        }
+      ),
+      lapply(.SD, function(x) x[1])
+    ),
+    by = .(id, age_min, age_max),
+    .SDcols = keep
+  ]
+  data.table::setcolorder(
+    merged,
+    c("id", "age_min", "age_max", "count", "coverage", keep)
+  )
+  data.table::setorder(merged, id, age_min)
+
+  list(
+    source = merged,
+    split_bands = unique(age_band_label(src[split_rows]))
+  )
+}
+
 #' @title Check the Age Band Structure of a Demographic Table
 #'
 #' @description Collects every failure of the age band structure criteria of
@@ -824,6 +919,35 @@ check_age_structure <- function(x, name) {
     ERR_AGE_BREAKDOWN_MISMATCH,
     name = name,
     count = length(breakdowns)
+  )
+}
+
+#' @title Check Other Columns Hold One Value per Location
+#'
+#' @description Collects a failure when a column other than the standard
+#'   demographic columns takes more than one value within a location, since
+#'   such columns describe the location and not its age bands.
+#'
+#' @param x a demographic [data.table::data.table()] with an `id` column.
+#' @param name string naming the table in messages.
+#'
+#' @return a character vector of failure messages, empty if `x` passes.
+#' @keywords internal
+#' @noRd
+#' @autoglobal
+check_location_columns <- function(x, name) {
+  other <- setdiff(names(x), c("id", "age_min", "age_max", "count", "coverage"))
+  varying <- other[vapply(
+    other,
+    \(col) x[, data.table::uniqueN(get(col)), by = id][, any(V1 > 1)],
+    logical(1)
+  )]
+  add_failure_if(
+    character(),
+    length(varying) > 0,
+    ERR_VARYING_COLUMNS,
+    name = name,
+    cols = varying
   )
 }
 

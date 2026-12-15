@@ -75,8 +75,13 @@ ERR_SOURCE_EXCEEDS_TARGET <- paste(
 # Canonicalization: warnings
 WARN_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
 MSG_SPLIT_SOURCE_BANDS <- paste(
-  "no source age band equals target age band(s) {groups:list}; allocation",
-  "will split source bands"
+  "splitting source age band(s) {groups:list} at the target band boundaries:",
+  "counts are divided in proportion to age span, coverage is kept, and ages",
+  "outside the target age range are dropped"
+)
+ERR_VARYING_COLUMNS <- paste(
+  "column(s) in '{name}' must have one value per location:",
+  "{cols:list}"
 )
 WARN_MISSING_VALUES <- "'{name}' contains missing values in column(s): {cols:all}"
 

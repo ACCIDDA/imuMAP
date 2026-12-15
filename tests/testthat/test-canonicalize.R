@@ -778,33 +778,121 @@ test_that("canonicalize_demography needs the source to cover the target ages", {
   )
 })
 
-test_that("canonicalize_demography warns when source bands will be split", {
+# Source rows for s1 and s2 alike, with counts and coverage per band
+aligned_src <- function(age_min, age_max, count, coverage, ...) {
+  n <- length(age_min)
+  data.frame(
+    id = rep(c("s1", "s2"), each = n),
+    age_min = rep(age_min, 2),
+    age_max = rep(age_max, 2),
+    count = rep(count, 2),
+    coverage = rep(coverage, 2),
+    ...
+  )
+}
+# Target rows for c1 and c2 alike
+aligned_tgt <- function(age_min, age_max, count = 1000) {
+  n <- length(age_min)
+  data.frame(
+    id = rep(c("c1", "c2"), each = n),
+    age_min = rep(age_min, 2),
+    age_max = rep(age_max, 2),
+    count = count
+  )
+}
+
+test_that("canonicalize_demography leaves matching source bands alone", {
+  geo <- band_geo()
+  src <- aligned_src(c(0, 5), c(5, 10), c(10, 30), c(0.5, 0.9))
+  tgt <- aligned_tgt(c(0, 5), c(5, 10))
+
+  expect_silent(dem <- canonicalize_demography(src, tgt, geo))
+  expect_equal(dem$source$age_min, c(0, 5, 0, 5))
+  expect_equal(dem$source$count, c(10, 30, 10, 30))
+  expect_equal(dem$source$coverage, c(0.5, 0.9, 0.5, 0.9))
+})
+
+test_that("canonicalize_demography splits source bands at target boundaries", {
   geo <- band_geo()
 
-  # identical bands: no warning
-  expect_no_warning(
-    canonicalize_demography(band_src(c("s1", "s2"), 5, 10), even_tgt, geo)
+  # counts are divided by age span, and coverage is kept
+  w <- expect_warning(
+    dem <- canonicalize_demography(
+      aligned_src(0, 10, 100, 0.8),
+      aligned_tgt(c(0, 4), c(4, 10)),
+      geo
+    ),
+    "splitting source age band\\(s\\) '\\[0, 10\\)' at the target band boundaries"
   )
+  expect_equal(w$fields$groups, "[0, 10)")
+  expect_equal(dem$source$id, c("s1", "s1", "s2", "s2"))
+  expect_equal(dem$source$age_min, c(0, 4, 0, 4))
+  expect_equal(dem$source$age_max, c(4, 10, 4, 10))
+  expect_equal(dem$source$count, c(40, 60, 40, 60))
+  expect_equal(dem$source$coverage, rep(0.8, 4))
+})
 
-  # a wider source band is split by the narrower target band
+test_that("canonicalize_demography merges source bands into target bands", {
+  geo <- band_geo()
+
+  # counts sum, and coverage averages weighted by count; merging alone is
+  # not a split, so nothing warns
+  expect_silent(
+    dem <- canonicalize_demography(
+      aligned_src(c(0, 5), c(5, 10), c(10, 30), c(0.5, 0.9)),
+      aligned_tgt(0, 10),
+      geo
+    )
+  )
+  expect_equal(dem$source$age_min, c(0, 0))
+  expect_equal(dem$source$age_max, c(10, 10))
+  expect_equal(dem$source$count, c(40, 40))
+  expect_equal(dem$source$coverage, rep((10 * 0.5 + 30 * 0.9) / 40, 2))
+
+  # with no counts to weight by, coverage is a plain mean
+  zero <- canonicalize_demography(
+    aligned_src(c(0, 5), c(5, 10), c(0, 0), c(0.4, 0.8)),
+    aligned_tgt(0, 10),
+    geo
+  )
+  expect_equal(zero$source$coverage, c(0.6, 0.6))
+})
+
+test_that("canonicalize_demography splits, then merges, source bands", {
+  geo <- band_geo()
   expect_warning(
     dem <- canonicalize_demography(
-      band_src(c("s1", "s2"), 0, 18),
+      aligned_src(c(0, 6), c(6, 12), c(60, 60), c(0.5, 0.9)),
+      aligned_tgt(c(0, 4, 8), c(4, 8, 12)),
+      geo
+    ),
+    "'\\[0, 6\\)', '\\[6, 12\\)'"
+  )
+
+  # [0, 6) gives 40 to [0, 4) and 20 to [4, 8); [6, 12) gives 20 to [4, 8)
+  # and 40 to [8, 12)
+  s1 <- dem$source[id == "s1"]
+  expect_equal(s1$age_min, c(0, 4, 8))
+  expect_equal(s1$count, c(40, 40, 40))
+  expect_equal(s1$coverage, c(0.5, (20 * 0.5 + 20 * 0.9) / 40, 0.9))
+})
+
+test_that("canonicalize_demography cuts source ages outside the target range", {
+  geo <- band_geo()
+
+  # [0, 8) keeps its ages 5 to 7 (3/8), and [8, 18) its ages 8 and 9 (2/10)
+  expect_warning(
+    dem <- canonicalize_demography(
+      aligned_src(c(0, 8), c(8, 18), c(80, 100), c(0.9, 0.5)),
       even_tgt,
       geo
     ),
-    "no source age band equals target age band\\(s\\) '\\[5, 10\\)'"
+    "splitting source age band\\(s\\) '\\[0, 8\\)', '\\[8, 18\\)'"
   )
-  expect_equal(dem$source$age_max, c(18, 18))
-
-  # source and target may differ in breakdown; only unmatched target bands warn
-  src <- band_src(c("s1", "s1", "s2", "s2"), c(0, 10, 0, 10), c(10, 12, 10, 12))
-  tgt <- band_tgt(c("c1", "c1", "c2", "c2"), c(5, 10, 5, 10), c(10, 12, 10, 12))
-  w <- expect_warning(
-    canonicalize_demography(src, tgt, geo),
-    "'\\[5, 10\\)'"
-  )
-  expect_equal(w$fields$groups, "[5, 10)")
+  expect_equal(dem$source$age_min, c(5, 5))
+  expect_equal(dem$source$age_max, c(10, 10))
+  expect_equal(dem$source$count, c(50, 50))
+  expect_equal(dem$source$coverage, rep((30 * 0.9 + 20 * 0.5) / 50, 2))
 })
 
 test_that("canonicalize_demography drops source bands outside the target ages", {
@@ -824,16 +912,42 @@ test_that("canonicalize_demography drops source bands outside the target ages", 
   expect_equal(dem$source$age_min, c(5, 5))
   expect_equal(dem$source$age_max, c(10, 10))
   expect_equal(dem$source$id, c("s1", "s2"))
+})
 
-  # a band that only partly overlaps the target range stays
-  partial <- band_src(
-    c("s1", "s1", "s2", "s2"),
-    c(0, 8, 0, 8),
-    c(8, 18, 8, 18)
+test_that("canonicalize_demography keeps source columns with one value per location", {
+  geo <- band_geo()
+  src <- aligned_src(
+    c(0, 5),
+    c(5, 10),
+    c(10, 30),
+    c(0.5, 0.9),
+    kind = "public"
   )
-  expect_warning(
-    dem2 <- canonicalize_demography(partial, even_tgt, geo),
-    "no source age band equals"
+  dem <- canonicalize_demography(src, aligned_tgt(0, 10), geo)
+  expect_named(
+    dem$source,
+    c("id", "age_min", "age_max", "count", "coverage", "kind")
   )
-  expect_equal(nrow(dem2$source), 4)
+  expect_equal(dem$source$kind, c("public", "public"))
+})
+
+test_that("canonicalize_demography errors on a source column varying within a location", {
+  geo <- band_geo()
+  src <- aligned_src(
+    c(0, 5),
+    c(5, 10),
+    c(10, 30),
+    c(0.5, 0.9),
+    kind = "public",
+    grade = c("a", "b")
+  )
+  # varies even when no bands are merged
+  expect_error(
+    canonicalize_demography(src, aligned_tgt(0, 10), geo),
+    "must have one value per location: 'grade'"
+  )
+  expect_error(
+    canonicalize_demography(src, aligned_tgt(c(0, 5), c(5, 10)), geo),
+    "must have one value per location: 'grade'"
+  )
 })

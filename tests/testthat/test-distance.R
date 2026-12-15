@@ -81,16 +81,16 @@ test_that("split_inputs sums populations over all age bands", {
         id = c("c1", "c1", "c2", "c2"),
         age_min = c(5, 10, 5, 10),
         age_max = c(10, 15, 10, 15),
-        count = c(100, 1, 200, 2)
+        count = c(100, 5, 200, 7)
       ),
       geography = geo
     ),
-    "no source age band equals target age band\\(s\\)"
+    "splitting source age band\\(s\\)"
   )
   parts <- split_inputs(geo, dem)
 
   expect_equal(parts$source_count, c(s1 = 10))
-  expect_equal(parts$target_population, c(c1 = 101, c2 = 202))
+  expect_equal(parts$target_population, c(c1 = 105, c2 = 207))
 })
 
 test_that("internal steps key numeric IDs by name, not position", {
