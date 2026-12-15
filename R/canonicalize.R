@@ -281,27 +281,23 @@ check_overlaps <- function(x, name) {
 
 #' @title Print Canonical Geography Summary
 #'
-#' @description Prints a concise summary of an `imumap_geography` object.
+#' @description Prints an `imumap_geography` object as its source and target
+#'   layers, each in the abbreviated format of [sf::print.sf()]: a header
+#'   (features, fields, geometry type, bounding box, CRS) and the first few
+#'   features.
 #'
 #' @param x an `imumap_geography` object.
 #' @param ... ignored.
+#' @param n an integer, the number of features to print from each layer
+#'   (default: 3).
 #'
 #' @return `x`, invisibly.
 #' @export
-print.imumap_geography <- function(x, ...) {
-  cat(
-    "<imumap_geography>\n",
-    "Sources: ",
-    nrow(x$source),
-    "\n",
-    "Targets: ",
-    nrow(x$target),
-    "\n",
-    "CRS:     ",
-    sf::st_crs(x$target)$input,
-    "\n",
-    sep = ""
-  )
+print.imumap_geography <- function(x, ..., n = 3) {
+  cat("<imumap_geography>\n\nSource:\n")
+  print(x$source, n = n)
+  cat("\nTarget:\n")
+  print(x$target, n = n)
   invisible(x)
 }
 

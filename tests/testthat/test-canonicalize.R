@@ -15,7 +15,9 @@ test_that("canonicalize_geography returns source and target layers", {
 
   out <- capture.output(print(res))
   expect_true(any(grepl("<imumap_geography>", out)))
-  expect_true(any(grepl("Sources: 2", out)))
+  expect_true(any(grepl("^Source:", out)))
+  expect_true(any(grepl("^Target:", out)))
+  expect_true(any(grepl("Simple feature collection with 2 features", out)))
 })
 
 test_that("canonicalize_geography reprojects source to match target CRS", {
