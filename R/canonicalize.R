@@ -1,40 +1,66 @@
 #' @title Canonicalize Source and Target Geographies
 #'
-#' @description Canonicalizing source and target geographies means:
-#'  - validating that both source and target are [`sf`][sf::sf] objects with at least
-#'    one row, no empty geometries, and a CRS.
-#'  - checking both for valid `id` columns. Each `id` column must be an
-#'    atomic vector of a single type, internally unique, and free of `NA`;
-#'    source and target may use different types. Each must ultimately match
-#'    the type of the corresponding demography IDs (see
-#'    [canonicalize_demography()]).
-#'  - checking geometry types. Neither layer may mix points and polygons.
-#'    Currently, source geometries must be points (`POINT`) and target
-#'    geometries polygons (`POLYGON` or `MULTIPOLYGON`); future releases may
-#'    relax this.
-#'  - harmonizing their coordinate reference systems (CRS); if different, the
-#'    target CRS will be preferred.
-#'  - ensuring that polygon layers are valid (e.g. not self-intersecting) and
-#'    internally non-overlapping (polygons may share boundaries), and that the
-#'    target encloses all source locations (a location exactly on a boundary
-#'    counts as enclosed).
+#' @description Checks that source and target spatial layers are valid,
+#'   compatible inputs, and puts them in the target's coordinate reference
+#'   system (CRS).
+#'
+#' @param source an [`sf`][sf::sf] object of source locations, with:
+#'   - `id`: a column of unique, non-missing IDs, all of one atomic type. These
+#'     values provide the set of locations that must appear in the source demography (see
+#'     [canonicalize_demography()]).
+#'   - geometry: non-empty single points (`POINT`), with a CRS.
+#'
+#'   Other columns are kept, and can be used by eligibility rules.
+#' @param target an [`sf`][sf::sf] object of target locations, with:
+#'   - `id`: a column of unique, non-missing IDs, all of one atomic type
+#'     (which may differ from the source's). These values provide the set of
+#'     locations that must appear in the target demography (see
+#'     [canonicalize_demography()]).
+#'   - geometry: non-empty, valid, mutually non-overlapping polygons
+#'     (`POLYGON` or `MULTIPOLYGON`), with a CRS, that together enclose every
+#'     source location.
+#'
+#'   Other columns are kept, and can be used by eligibility rules.
 #'
 #' @details
-#'   This method raises errors when canonicalization criteria fail. It
-#'   reports every failing criterion it can check, not just the first one
-#'   encountered: it checks each layer on its own first, and only checks
-#'   overlap and enclosure once both layers pass. When several criteria
-#'   fail, the error lists them all, and the condition carries their messages
-#'   in `failures`.
+#'   Working step by step, this is the first step: [canonicalize_demography()]
+#'   and [reproject()] take its result as the reference for locations.
+#'   [reproject()] also accepts a `list(source = ..., target = ...)` directly,
+#'   and calls this function on it.
+#'
+#'   Currently, source locations must be single points (e.g. schools) and
+#'   target locations polygons (e.g. census block groups); future releases
+#'   may relax this. The function reports every
+#'   failing check it can make, not just the first: it checks each layer on
+#'   its own first, and checks overlaps and enclosure only once both layers
+#'   pass. When several checks fail, the error lists them all, and the
+#'   condition carries their messages in `failures`.
+#'
+#'   The function raises errors for:
+#'   - inputs that are not [`sf`][sf::sf] objects, have no rows, have empty
+#'     geometries, or lack a CRS.
+#'   - missing `id` columns, or `id` columns that are not a single atomic type,
+#'     contain `NA`, or contain duplicates.
+#'   - layers that mix points and polygons, or whose geometry types differ
+#'     from the current support (single points for source, polygons for
+#'     target). A source feature with several points (`MULTIPOINT`) gets its
+#'     own error: split it into single points with their own IDs, and divide
+#'     its counts between them.
+#'   - polygon layers with invalid geometries (e.g. self-intersecting) or
+#'     overlapping polygons (polygons may share boundaries).
+#'   - source locations outside every target polygon (a location exactly on a
+#'     boundary counts as inside).
+#'
+#'   It also informs you when it transforms the source into the target's CRS,
+#'   and warns when a target feature has several polygons. The function
+#'   allocates to each such part separately, by its own centroid, and divides
+#'   the feature's population between its parts by area. To divide it
+#'   differently, split the feature into separate features with their own IDs
+#'   and divide the population between them yourself.
 #'
 #'   A projected CRS in metres (e.g. EPSG:32119 for North Carolina) is
 #'   recommended for `target`, so that geometry checks use planar geometry
 #'   and later distance calculations are in metres.
-#'
-#' @param source an [`sf`][sf::sf] object representing source geometries (e.g. school
-#'   points).
-#' @param target an [`sf`][sf::sf] object representing target geometries (e.g. CBG
-#'   polygons).
 #'
 #' @return an `imumap_geography` object, a list with elements:
 #'   - `source`: the `source` `sf` object, in `target`'s CRS.
