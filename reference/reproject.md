@@ -13,7 +13,7 @@ by Census Block Group) under the allocation rules in `options`.
 2.  Canonicalizes `demography` against that geography with
     [`canonicalize_demography()`](https://accidda.github.io/imuMAP/reference/canonicalize_demography.md)
     when it is a plain list. This checks counts, coverage, and age
-    groups, and drops rows for IDs the geography lacks. An
+    bands, and drops rows for IDs the geography lacks. An
     `imumap_demography` is not canonicalized again, but its IDs are
     always rechecked against the geography, because it does not record
     which geography it was canonicalized against: the same errors and
@@ -74,11 +74,11 @@ reproject(geography, demography, options = imuMAP::imumap_options())
 
 a
 [`data.table::data.table()`](https://rdrr.io/pkg/data.table/man/data.table.html)
-with one row per target `id` and source age band, and columns:
+with one row per target `id` and target age band, and columns:
 
 - `id`: the target ID.
 
-- `age_min`, `age_max`: the age band `[age_min, age_max)`.
+- `age_min`, `age_max`: the target age band `[age_min, age_max)`.
 
 - `population`: the target count in that age band.
 
@@ -90,14 +90,37 @@ with one row per target `id` and source age band, and columns:
 ## Examples
 
 ``` r
-if (FALSE) {
-# Not run: reproject() is not implemented yet
-cbg_coverage <- reproject(
-  geography = list(source = schools, target = cbgs),
-  demography = list(source = school_coverage, target = cbg_populations),
-  options = imumap_options(
-    kernel_options = kernel_options("power", list(power = 2))
-  )
+pts <- sf::st_sfc(
+  sf::st_point(c(0.5, 0.5)), sf::st_point(c(1.5, 1.5)),
+  crs = 32119
 )
+sq <- function(x0) {
+  sf::st_polygon(list(rbind(
+    c(x0, 0), c(x0 + 1, 0), c(x0 + 1, 2), c(x0, 2), c(x0, 0)
+  )))
 }
+cbg_coverage <- reproject(
+  geography = list(
+    source = sf::st_sf(id = c("s1", "s2"), geometry = pts),
+    target = sf::st_sf(
+      id = c("c1", "c2"),
+      geometry = sf::st_sfc(sq(0), sq(1), crs = 32119)
+    )
+  ),
+  demography = list(
+    source = data.frame(
+      id = c("s1", "s2"), age_min = 5, age_max = 10,
+      count = c(40, 60), coverage = c(0.9, 0.8)
+    ),
+    target = data.frame(
+      id = c("c1", "c2"), age_min = 5, age_max = 10, count = c(100, 150)
+    )
+  ),
+  options = imumap_options(kernel_options = kernel_options("uniform"))
+)
+cbg_coverage
+#>        id age_min age_max population count coverage
+#>    <char>   <num>   <num>      <num> <num>    <num>
+#> 1:     c1       5      10        100    40     0.84
+#> 2:     c2       5      10        150    60     0.84
 ```

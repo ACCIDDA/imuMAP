@@ -447,11 +447,6 @@ student enrollment conserved when it allocates across CBGs.
 With the inputs and allocation rules in place, we project coverage
 estimates from `imuGAP` onto the target geography.
 
-> **Note:**
-> [`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
-> is not implemented yet, so this section and the next show the intended
-> calls without running them.
-
 ### Scenario A: Observed School Coverage (Counts)
 
 We first project coverage estimates using kindergarten reported
@@ -582,54 +577,51 @@ ggplot() +
   theme_void()
 ```
 
-\[REDO THE FOLLOWING WITH GGPLOT\]
-
 ``` r
 
-# Make plots of number of unvaccinated kids
-
-# 1. Counts of children per CBG from projected coverage and known population
+# Counts of children per CBG from projected coverage and known population
 cbg_kids <- cbg_modeled[, .(id, population, coverage)]
 cbg_kids[, `:=`(
   vaccinated   = population * coverage,
   unvaccinated = population * (1 - coverage)
 )]
 
-# 2. Join to the planar CBG polygons (contains coverage, population, vaccinated, unvaccinated)
+# Join the counts to the CBG polygons
 cbg_map <- merge(geo_cbgs_sim, cbg_kids, by = "id")
 
-# 3. `bounds` keeps coverage within 0-1 but lets counts go higher
-make_breaks <- function(x, n = 8, bounds = c(0, 1)) {
-  r <- range(x, na.rm = TRUE)
-  if (diff(r) == 0) r <- r + c(-0.01, 0.01)
-  b <- pretty(r, n = n)
-  unique(pmin(pmax(b, bounds[1]), bounds[2]))
-}
-
-# 4. Map any CBG variable with white school circles on top
-plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
-                         bounds = c(0, 1)) {
-  brks <- make_breaks(cbg_map[[var]], n, bounds)
-  plot(cbg_map[var],
-    main = main, key.pos = 4, breaks = brks,
-    pal = sf::sf.colors, reset = FALSE
-  )
-  plot(sf::st_geometry(schools),
-    pch = 21, bg = "white", col = "black",
-    cex = 1.1, add = TRUE
-  )
-  invisible(brks)
-}
-
-# # Coverage (a proportion)
-# plot_cbg_map(cbg_map, "coverage", geo$source,
-#              main = "Projected Vaccine Coverage by Census Block Group")
-
-# Unvaccinated children (a count)
-plot_cbg_map(cbg_map, "unvaccinated", geo$source,
-  main = "Unvaccinated Children by Census Block Group",
-  bounds = c(0, Inf)
+# Same palette as the coverage maps, magenta marks the worse end in both maps
+scale_unvax <- scale_fill_gradientn(
+  colours = piyg,
+  limits = c(0, NA),
+  trans = "sqrt", # counts are skewed, so spread out the low end
+  labels = scales::label_number(accuracy = 1),
+  na.value = "grey85", # CBGs no school allocates to
+  name = "Unvaccinated\nchildren",
+  guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
+
+# School coverage on the same scale as the coverage maps above (`lo` and
+# `hi` from that chunk). The CBGs use the fill scale, so the schools use the
+# colour scale: a coloured point drawn over a slightly larger black one
+scale_school_cov <- scale_colour_gradientn(
+  colours = rev(piyg),
+  limits = c(lo, hi), trans = "logit",
+  oob = function(x, range) scales::squish(x, range, only.finite = FALSE),
+  breaks = c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99),
+  labels = scales::label_percent(accuracy = 0.1),
+  name = "School\ncoverage",
+  guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
+)
+
+ggplot() +
+  geom_sf(data = cbg_map, aes(fill = unvaccinated), color = "white", linewidth = 0.1) +
+  geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
+  geom_sf(data = schools_geom, shape = 16, size = 4.6, color = "black") +
+  geom_sf(data = schools_geom, aes(color = coverage), shape = 16, size = 3.4) +
+  scale_unvax +
+  scale_school_cov +
+  theme_void() +
+  theme(legend.box = "horizontal") # two legends side by side
 ```
 
 ### Coverage Distribution Summary
