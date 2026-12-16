@@ -123,17 +123,9 @@ reproject <- function(
     )
   }
 
-  # weight each source-target pair by distance decay, eligibility, and
-  # target population: in a single pass, or tier by tier when options sets
-  # tiers
-  weights <- if (is.null(options$tiers)) {
-    calc_allocation_weights(geography, demography, options)
-  } else {
-    calc_iterative_weights(geography, demography, options)
-  }
-
   # allocate source counts and coverage onto targets, one age band at a time;
-  # canonicalization has aligned the source bands to the target bands
+  # canonicalization has aligned the source bands to the target bands, and
+  # each band weights its targets by their own population in that band
   src <- demography$source
   tgt <- demography$target
   bands <- unique(tgt[, c("age_min", "age_max")])
@@ -141,11 +133,21 @@ reproject <- function(
   out <- data.table::rbindlist(lapply(seq_len(nrow(bands)), function(i) {
     lo <- bands$age_min[i]
     hi <- bands$age_max[i]
-    allocated <- allocate(
-      coverage_data = src[age_min == lo & age_max == hi],
-      weights = weights
-    )
+    band_src <- src[age_min == lo & age_max == hi]
     pop <- tgt[age_min == lo & age_max == hi]
+
+    # weight each source-target pair by distance decay, eligibility, and
+    # target population: in a single pass, or tier by tier when options sets
+    # tiers
+    band_demography <- demography
+    band_demography$source <- band_src
+    band_demography$target <- pop
+    weights <- if (is.null(options$tiers)) {
+      calc_allocation_weights(geography, band_demography, options)
+    } else {
+      calc_iterative_weights(geography, band_demography, options)
+    }
+    allocated <- allocate(coverage_data = band_src, weights = weights)
 
     data.table::data.table(
       id = allocated$id,

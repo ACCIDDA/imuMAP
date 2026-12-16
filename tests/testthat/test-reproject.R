@@ -114,6 +114,31 @@ test_that("reproject allocates on the target bands after aligning the source", {
   )
 })
 
+test_that("reproject weights targets by their population in each age band", {
+  # Target populations are 100 and 300 in band [5, 6), and 300 and 100 in
+  # band [6, 7): the all-band totals are equal, but each band splits its
+  # source count by its own populations
+  dem <- list(
+    source = data.frame(
+      id = "s1",
+      age_min = c(5, 6),
+      age_max = c(6, 7),
+      count = c(100, 100),
+      coverage = 0.9
+    ),
+    target = data.frame(
+      id = c("c1", "c2", "c1", "c2"),
+      age_min = c(5, 5, 6, 6),
+      age_max = c(6, 6, 7, 7),
+      count = c(100, 300, 300, 100)
+    )
+  )
+  res <- reproject(edge_geography(), dem, uniform)
+
+  expect_equal(res[age_min == 5]$count, c(25, 75))
+  expect_equal(res[age_min == 6]$count, c(75, 25))
+})
+
 test_that("reproject mixes coverage from several sources by count", {
   # Each source sits at its own target's centroid; the cutoff keeps every
   # source on its own target, except s3, which sits on c2
