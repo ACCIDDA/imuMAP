@@ -581,7 +581,7 @@ canonicalize_demography <- function(source, target, geography) {
   # warning message if coverage column is in the target
   warn_fmt_if(
     "coverage" %in% names(tgt),
-    WARN_COVERAGE_IN_TARGET,
+    MSG_COVERAGE_IN_TARGET,
     name = "target"
   )
 
@@ -591,13 +591,13 @@ canonicalize_demography <- function(source, target, geography) {
   tgt_na_cols <- names(tgt)[vapply(tgt, anyNA, logical(1))]
   warn_fmt_if(
     length(src_na_cols) > 0,
-    WARN_MISSING_VALUES,
+    MSG_MISSING_VALUES,
     name = "source",
     cols = src_na_cols
   )
   warn_fmt_if(
     length(tgt_na_cols) > 0,
-    WARN_MISSING_VALUES,
+    MSG_MISSING_VALUES,
     name = "target",
     cols = tgt_na_cols
   )

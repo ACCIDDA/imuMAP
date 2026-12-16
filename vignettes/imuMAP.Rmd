@@ -135,13 +135,13 @@ pred_sum <- summary(predict_sim)
 
 # extract median kindergarten school coverage
 schools_sim <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 1, # age == 5 & dose == 2
+  loc_id %in% geo_schools_sim$id & age == 5 & dose == 1,
   .(id = loc_id, coverage = q50) # mean
 ]
 
 # extract median county coverage
 county_sim <- pred_sum[
-  loc_id %in% c("Scruggs", "Simone", "Watson") & age == 5 & dose == 1, # age == 5 & dose == 2
+  loc_id %in% c("Scruggs", "Simone", "Watson") & age == 5 & dose == 1,
   .(id = loc_id, coverage = q50) # mean
 ]
 ```
@@ -231,16 +231,6 @@ ggplot() +
   ) +
   theme_void()
 
-# Map school coverage data and location within CBGs
-# ggplot() + geom_sf(data = data_cbgs) +
-#    geom_sf(data = geo_schools_sim, aes(fill = coverage),
-#           shape = 21, size = 4, color = "black", stroke = 0.8) +
-#   scale_cov +
-#     #scale_fill_viridis_c(option = "inferno", begin = 0.3, end = 0.9, direction = -1) +
-#   # stat_sf_coordinates(data = geo_schools_sim, aes(size = coverage), color = "white", alpha = 0.5, ) +
-#   theme_void()
-
-# inset
 ```
 ---
 
@@ -368,7 +358,7 @@ Next, we project coverage using the modeled latent immune coverage estimates in 
 pred_sum <- summary(predict_sim)
 
 school_modeled <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2, # age == 5 & dose == 1
+  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2,
   .(id = loc_id, coverage = q50) # mean
 ]
 
@@ -450,11 +440,6 @@ ggplot() +
   ) +
   scale_cov +
   theme_void()
-# ggplot() + geom_sf(data = counties_data, aes(fill = coverage), alpha = 0.90) +
-#     scale_fill_viridis_c(option = "plasma", begin = 0.3, end = 0.9, direction = -1) +
-#   geom_sf(data = geo_schools_sim, aes(fill = coverage),
-#           shape = 21, size = 4, color = "black", stroke = 0.8) +
-#   theme_void()
 ```
 [REDO THE FOLLOWING WITH GGPLOT]
 ```{r map_coverage, eval = has_predictions && can_reproject, fig.cap = "Re-projected Kindergarten MMR2 Vaccine Coverage across Census Block Groups, with source school locations overlaid."}
