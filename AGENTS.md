@@ -129,13 +129,29 @@ across spatial organizations and scales.
 - **Roxygen**:
 
   - Use Markdown roxygen with explicit `@title` and `@description` tags.
+    `@title` is a one-line summary of what the function does;
+    `@description` is a few complete sentences saying what it does,
+    without lists or workflow guidance; `@details` holds the rules and
+    behavior (checks, errors, warnings, assumptions) and where the
+    function fits in the workflow, using bullet lists for enumerations;
+    longer workflow guidance belongs in vignettes.
+  - Order roxygen tags as the help page renders them: `@title`,
+    `@description`, `@param`, `@details`, `@return`, `@examples`, so the
+    source reads like the rendered page.
   - Mark functions using `data.table` non-standard evaluation with
     `@autoglobal`.
   - Mark unexported helpers with `@keywords internal` and `@noRd`.
   - `@param`: lead with a lowercase type using the minimal type that
     works (e.g. `a [data.frame()]`, `numeric vector`), end with a
     period, frame logical flags as questions, and write defaults as
-    `(default: <val>)`. Document `...` as forwarded or ignored.
+    `(default: <val>)`. Document `...` as forwarded or ignored. State
+    the precise structure an argument needs (e.g. required columns and
+    their types) in the `@param`, not in the description, and keep
+    `@param` to requirements: examples belong in `@details` or
+    vignettes. For a reference argument, say what it defines for other
+    inputs (e.g. the set of required locations) from its own point of
+    view, and leave mechanical consequences such as type agreement to
+    the function that enforces them.
   - `@return`: lead with `a <type>, ...` in lowercase; with shared
     `@rdname`, prefix each with the function name; state invisible
     returns explicitly; detail list elements as a bullet list.
@@ -155,14 +171,13 @@ across spatial organizations and scales.
 
 - **Voice**: Write user-facing prose in active voice with a clear actor
   (“We designed `imuMAP` to project coverage estimates”, “You can
-  allocate coverage with
-  [`allocate()`](https://accidda.github.io/imuMAP/reference/allocate.md)”).
-  Prefer nouns to pronouns in explanatory prose, but use “we” for the
-  authors and “you” for the reader. Favor strong verbs and concrete
-  nouns over jargon, nominalizations, and repeated `to be`
-  constructions. Explain the problem and what the package does before
-  implementation details. Define domain terms once and use them
-  consistently. Introduce visuals directly (“The following map shows…”).
+  allocate coverage with `allocate()`”). Prefer nouns to pronouns in
+  explanatory prose, but use “we” for the authors and “you” for the
+  reader. Favor strong verbs and concrete nouns over jargon,
+  nominalizations, and repeated `to be` constructions. Explain the
+  problem and what the package does before implementation details.
+  Define domain terms once and use them consistently. Introduce visuals
+  directly (“The following map shows…”).
 - **Plots & Dark Mode**: Vignette plots use a solid white background and
   black text: `knitr::opts_chunk$set(dev.args = list(bg = "white"))`,
   `thematic::thematic_off()` when available, and a

@@ -120,6 +120,25 @@ and in GitHub Actions CI.
 
 - **Explicit `@title` and `@description`**: Always provide both tags
   rather than relying on inference from leading paragraphs.
+- **Where content goes**:
+  - `@title`: a one-line summary of what the function does.
+  - `@description`: a few complete sentences saying what the function
+    does. Keep it focused: no lists, column requirements, error
+    catalogs, or guidance on the surrounding workflow.
+  - `@details`: the rules and behavior behind the description, such as
+    what is checked, how inputs are reconciled, and the assumptions the
+    function makes. Enumerations of errors and warnings belong here as
+    bullet lists, one condition per item, introduced by a sentence such
+    as “The function raises errors for:” or “It warns when:”. A sentence
+    on where the function fits in the workflow also belongs here; longer
+    workflow guidance belongs in vignettes.
+  - `@param` and `@return`: the precise structure of each input and
+    output.
+- **Tag order**: Write sections in the order the help page renders them:
+  `@title`, `@description`, `@param` (rendered as Arguments),
+  `@details`, `@return` (Value), `@examples`, then `@export` and other
+  tags. Documentation that reads in the same order in the source and on
+  the page is easier to review and keep consistent.
 - **`data.table` and `@autoglobal`**: Mark functions that use
   `data.table` non-standard evaluation with `@autoglobal` so
   `roxyglobals` declares their symbols in `R/globals.R`.
@@ -134,6 +153,21 @@ and in GitHub Actions CI.
   - Frame logical flags as questions
     (e.g. `logical scalar; drop unmatched rows? (default: \`TRUE\`).\`).
   - Write defaults as `(default: <val>)`.
+  - State the exact structure the argument needs: for a data frame, a
+    bullet list of required columns with their types and constraints
+    (e.g. `age_min`: non-negative number); for an object from another
+    function, the function that creates it. Put this structure in the
+    `@param`, not in `@description` or `@details`. Keep `@param` tightly
+    focused on requirements; illustrative examples (e.g. “school
+    points”) belong in `@details` or vignettes.
+  - For an argument that serves as a reference for other inputs, say
+    what it defines for them (e.g. “these values provide the set of
+    locations that must appear in the demography”), written from the
+    argument’s own point of view. Leave mechanical consequences, such as
+    type agreement, to the `@param` of the function that enforces them.
+    Check the direction of cross-references: if function B depends on
+    the output of A, A’s documentation says what A supplies, and B’s
+    says what B requires.
   - Document `...` as forwarded
     (`additional arguments passed to [fn()].`), ignored
     (`additional arguments (currently ignored).`), or via
@@ -247,8 +281,7 @@ shared non-API helpers with
 ## Validation Architecture, Defaults, and Type Safety
 
 - **Boundary validation**: Validate inputs at public entry points (e.g.
-  [`canonicalize_spatial()`](https://accidda.github.io/imuMAP/reference/canonicalize_spatial.md),
-  [`canonicalize_demographics()`](https://accidda.github.io/imuMAP/reference/canonicalize_demographics.md),
+  `canonicalize_spatial()`, `canonicalize_demographics()`,
   [`kernel_options()`](https://accidda.github.io/imuMAP/reference/kernel_options.md)).
   Internal helpers rely on those invariants and do not re-validate, set
   defaults, or call

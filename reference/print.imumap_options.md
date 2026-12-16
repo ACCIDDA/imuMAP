@@ -1,6 +1,6 @@
-# Print imuMAP Options Summary
+# Print Allocation Rules Summary
 
-Prints a concise summary of an `imumap_options` configuration object.
+Prints a concise summary of an `imumap_options` object.
 
 ## Usage
 
@@ -13,12 +13,12 @@ print(x, ...)
 
 - x:
 
-  An `imumap_options` object.
+  an `imumap_options` object.
 
 - ...:
 
-  Additional arguments passed to print methods.
+  ignored.
 
 ## Value
 
-The object `x`, invisibly.
+`x`, invisibly.

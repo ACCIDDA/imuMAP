@@ -66,8 +66,8 @@ spatial units when allocating coverage from schools.</p>
 <dd><p>water area in square meters.</p></dd>
 
 <dt>geometry</dt>
-<dd><p><code>sfc_MULTIPOLYGON</code> geometry in WGS 84 (EPSG:4326),
-simplified to reduce size.</p></dd>
+<dd><p><code>sfc_MULTIPOLYGON</code> geometry in NAD83 / North Carolina
+State Plane (EPSG:32119), a projected CRS in metres.</p></dd>
 
 
 </dl></div>
@@ -85,15 +85,15 @@ block groups via <code>tidycensus</code>, relabeled with simulated county names;
 <span class="r-out co"><span class="r-pr">#&gt;</span> Simple feature collection with 6 features and 4 fields</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Geometry type: MULTIPOLYGON</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Dimension:     XY</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Bounding box:  xmin: -83.11067 ymin: 35.53539 xmax: -82.8464 ymax: 35.79173</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Geodetic CRS:  WGS 84</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Bounding box:  xmin: 237712.7 ymin: 205461.7 xmax: 261240 ymax: 233858.8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Projected CRS: NAD83 / North Carolina</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             id  county     ALAND  AWATER                       geometry</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 370879201011 Scruggs  87576133 1188807 MULTIPOLYGON (((-83.11049 3...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2 370879201012 Scruggs  13820534   23960 MULTIPOLYGON (((-83.03576 3...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 370879201013 Scruggs  17547391       0 MULTIPOLYGON (((-83.07665 3...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4 370879201014 Scruggs  21335699       0 MULTIPOLYGON (((-83.10378 3...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5 370879201021 Scruggs 166907082       0 MULTIPOLYGON (((-83.09805 3...</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6 370879201022 Scruggs  80027347       0 MULTIPOLYGON (((-82.95772 3...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 370879201011 Scruggs  87576133 1188807 MULTIPOLYGON (((238053.6 23...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 370879201012 Scruggs  13820534   23960 MULTIPOLYGON (((244101.1 20...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 370879201013 Scruggs  17547391       0 MULTIPOLYGON (((240292 2118...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4 370879201014 Scruggs  21335699       0 MULTIPOLYGON (((237762.2 20...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5 370879201021 Scruggs 166907082       0 MULTIPOLYGON (((239278.5 23...</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6 370879201022 Scruggs  80027347       0 MULTIPOLYGON (((251192 2115...</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

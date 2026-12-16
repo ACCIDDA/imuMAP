@@ -24,7 +24,8 @@ fields:
 
 - age_max:
 
-  integer upper bound of the age band, in years (inclusive).
+  integer upper bound of the age band, in years (exclusive), so the band
+  for ages 5 to 9 has `age_max = 10`.
 
 - population:
 
@@ -42,10 +43,10 @@ data(populations_cbgs_sim)
 head(populations_cbgs_sim)
 #>              id  county age_min age_max population
 #>          <char>  <char>   <int>   <int>      <num>
-#> 1: 370879201011 Scruggs       0       4         12
-#> 2: 370879201011 Scruggs       5       9         57
-#> 3: 370879201011 Scruggs      10      14         98
-#> 4: 370879201011 Scruggs      15      17        106
-#> 5: 370879201012 Scruggs       0       4          0
-#> 6: 370879201012 Scruggs       5       9         26
+#> 1: 370879201011 Scruggs       0       5         12
+#> 2: 370879201011 Scruggs       5      10         57
+#> 3: 370879201011 Scruggs      10      15         98
+#> 4: 370879201011 Scruggs      15      18        106
+#> 5: 370879201012 Scruggs       0       5          0
+#> 6: 370879201012 Scruggs       5      10         26
 ```

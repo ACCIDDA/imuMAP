@@ -106,11 +106,12 @@
 </ul></li>
 <li>
 <p><strong>Roxygen</strong>:</p>
-<ul><li>Use Markdown roxygen with explicit <code>@title</code> and <code>@description</code> tags.</li>
+<ul><li>Use Markdown roxygen with explicit <code>@title</code> and <code>@description</code> tags. <code>@title</code> is a one-line summary of what the function does; <code>@description</code> is a few complete sentences saying what it does, without lists or workflow guidance; <code>@details</code> holds the rules and behavior (checks, errors, warnings, assumptions) and where the function fits in the workflow, using bullet lists for enumerations; longer workflow guidance belongs in vignettes.</li>
+<li>Order roxygen tags as the help page renders them: <code>@title</code>, <code>@description</code>, <code>@param</code>, <code>@details</code>, <code>@return</code>, <code>@examples</code>, so the source reads like the rendered page.</li>
 <li>Mark functions using <code>data.table</code> non-standard evaluation with <code>@autoglobal</code>.</li>
 <li>Mark unexported helpers with <code>@keywords internal</code> and <code>@noRd</code>.</li>
 <li>
-<code>@param</code>: lead with a lowercase type using the minimal type that works (e.g. <code>a [data.frame()]</code>, <code>numeric vector</code>), end with a period, frame logical flags as questions, and write defaults as <code>(default: &lt;val&gt;)</code>. Document <code>...</code> as forwarded or ignored.</li>
+<code>@param</code>: lead with a lowercase type using the minimal type that works (e.g. <code>a [data.frame()]</code>, <code>numeric vector</code>), end with a period, frame logical flags as questions, and write defaults as <code>(default: &lt;val&gt;)</code>. Document <code>...</code> as forwarded or ignored. State the precise structure an argument needs (e.g. required columns and their types) in the <code>@param</code>, not in the description, and keep <code>@param</code> to requirements: examples belong in <code>@details</code> or vignettes. For a reference argument, say what it defines for other inputs (e.g. the set of required locations) from its own point of view, and leave mechanical consequences such as type agreement to the function that enforces them.</li>
 <li>
 <code>@return</code>: lead with <code>a &lt;type&gt;, ...</code> in lowercase; with shared <code>@rdname</code>, prefix each with the function name; state invisible returns explicitly; detail list elements as a bullet list.</li>
 <li>Extend external generics with <code>@exportS3Method &lt;pkg&gt;::&lt;generic&gt;</code>; do not redefine them.</li>
@@ -121,7 +122,7 @@
 <div class="section level2">
 <h2 id="id_5-vignettes-plots--diagrams">5. Vignettes, Plots &amp; Diagrams<a class="anchor" aria-label="anchor" href="#id_5-vignettes-plots--diagrams"></a></h2>
 <ul><li>
-<strong>Voice</strong>: Write user-facing prose in active voice with a clear actor (“We designed <code>imuMAP</code> to project coverage estimates”, “You can allocate coverage with <code><a href="reference/allocate.html">allocate()</a></code>”). Prefer nouns to pronouns in explanatory prose, but use “we” for the authors and “you” for the reader. Favor strong verbs and concrete nouns over jargon, nominalizations, and repeated <code>to be</code> constructions. Explain the problem and what the package does before implementation details. Define domain terms once and use them consistently. Introduce visuals directly (“The following map shows…”).</li>
+<strong>Voice</strong>: Write user-facing prose in active voice with a clear actor (“We designed <code>imuMAP</code> to project coverage estimates”, “You can allocate coverage with <code>allocate()</code>”). Prefer nouns to pronouns in explanatory prose, but use “we” for the authors and “you” for the reader. Favor strong verbs and concrete nouns over jargon, nominalizations, and repeated <code>to be</code> constructions. Explain the problem and what the package does before implementation details. Define domain terms once and use them consistently. Introduce visuals directly (“The following map shows…”).</li>
 <li>
 <strong>Plots &amp; Dark Mode</strong>: Vignette plots use a solid white background and black text: <code>knitr::opts_chunk$set(dev.args = list(bg = "white"))</code>, <code>thematic::thematic_off()</code> when available, and a <code>ggplot2::theme_set(...)</code> with white backgrounds.</li>
 <li>

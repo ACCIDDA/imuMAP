@@ -132,6 +132,19 @@
 <ul><li>
 <strong>Explicit <code>@title</code> and <code>@description</code></strong>: Always provide both tags rather than relying on inference from leading paragraphs.</li>
 <li>
+<strong>Where content goes</strong>:
+<ul><li>
+<code>@title</code>: a one-line summary of what the function does.</li>
+<li>
+<code>@description</code>: a few complete sentences saying what the function does. Keep it focused: no lists, column requirements, error catalogs, or guidance on the surrounding workflow.</li>
+<li>
+<code>@details</code>: the rules and behavior behind the description, such as what is checked, how inputs are reconciled, and the assumptions the function makes. Enumerations of errors and warnings belong here as bullet lists, one condition per item, introduced by a sentence such as “The function raises errors for:” or “It warns when:”. A sentence on where the function fits in the workflow also belongs here; longer workflow guidance belongs in vignettes.</li>
+<li>
+<code>@param</code> and <code>@return</code>: the precise structure of each input and output.</li>
+</ul></li>
+<li>
+<strong>Tag order</strong>: Write sections in the order the help page renders them: <code>@title</code>, <code>@description</code>, <code>@param</code> (rendered as Arguments), <code>@details</code>, <code>@return</code> (Value), <code>@examples</code>, then <code>@export</code> and other tags. Documentation that reads in the same order in the source and on the page is easier to review and keep consistent.</li>
+<li>
 <strong><code>data.table</code> and <code>@autoglobal</code></strong>: Mark functions that use <code>data.table</code> non-standard evaluation with <code>@autoglobal</code> so <code>roxyglobals</code> declares their symbols in <code>R/globals.R</code>.</li>
 <li>
 <strong>Internal Functions</strong>: Tag unexported helpers with <code>@keywords internal</code> and <code>@noRd</code>.</li>
@@ -140,6 +153,8 @@
 <ul><li>Lead with a lowercase type, using the minimal type that works (e.g. <code>a [data.frame()]</code> rather than <code>[data.frame()] or [data.table()]</code>, <code>numeric vector</code>, <code>an object of class \</code>imumap_dist_matrix``), and end with a period.</li>
 <li>Frame logical flags as questions (e.g. <code>logical scalar; drop unmatched rows? (default: \</code>TRUE`).`).</li>
 <li>Write defaults as <code>(default: &lt;val&gt;)</code>.</li>
+<li>State the exact structure the argument needs: for a data frame, a bullet list of required columns with their types and constraints (e.g. <code>age_min</code>: non-negative number); for an object from another function, the function that creates it. Put this structure in the <code>@param</code>, not in <code>@description</code> or <code>@details</code>. Keep <code>@param</code> tightly focused on requirements; illustrative examples (e.g. “school points”) belong in <code>@details</code> or vignettes.</li>
+<li>For an argument that serves as a reference for other inputs, say what it defines for them (e.g. “these values provide the set of locations that must appear in the demography”), written from the argument’s own point of view. Leave mechanical consequences, such as type agreement, to the <code>@param</code> of the function that enforces them. Check the direction of cross-references: if function B depends on the output of A, A’s documentation says what A supplies, and B’s says what B requires.</li>
 <li>Document <code>...</code> as forwarded (<code>additional arguments passed to [fn()].</code>), ignored (<code>additional arguments (currently ignored).</code>), or via <code>@inheritDotParams &lt;pkg&gt;::&lt;fn&gt;</code>.</li>
 </ul></li>
 <li>
@@ -209,7 +224,7 @@
 <div class="section level2">
 <h2 id="validation-architecture-defaults-and-type-safety">Validation Architecture, Defaults, and Type Safety<a class="anchor" aria-label="anchor" href="#validation-architecture-defaults-and-type-safety"></a></h2>
 <ul><li>
-<strong>Boundary validation</strong>: Validate inputs at public entry points (e.g. <code><a href="reference/canonicalize_spatial.html">canonicalize_spatial()</a></code>, <code><a href="reference/canonicalize_demographics.html">canonicalize_demographics()</a></code>, <code><a href="reference/kernel_options.html">kernel_options()</a></code>). Internal helpers rely on those invariants and do not re-validate, set defaults, or call <code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code>, unless they are dedicated <code>check_*()</code> validators.</li>
+<strong>Boundary validation</strong>: Validate inputs at public entry points (e.g. <code>canonicalize_spatial()</code>, <code>canonicalize_demographics()</code>, <code><a href="reference/kernel_options.html">kernel_options()</a></code>). Internal helpers rely on those invariants and do not re-validate, set defaults, or call <code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code>, unless they are dedicated <code>check_*()</code> validators.</li>
 <li>
 <strong>Explicit defaults</strong>: Put defaults for user-facing functions in formal signatures, where documentation, autocomplete, and <code><a href="https://rdrr.io/r/base/args.html" class="external-link">args()</a></code> show them. Avoid <code>NULL</code> defaults that hide the real default behind fallback chains such as <code>x %||% y %||% "default"</code>.</li>
 <li>

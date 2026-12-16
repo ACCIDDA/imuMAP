@@ -36,38 +36,38 @@ any source once you shape inputs as described below.
 
 ## Workflow Outline
 
-imuMAP works with source populations / locations getting re-projected
-onto target populations / locations.
+`imuMAP` transforms coverage estimates from the places and populations
+they were measured or estimated for, such as schools, onto desired
+targets, such as Census Block Groups. In the typical `imuMAP` workflow,
+you describe both sets of places and population breakdowns in them,
+`imuMAP` verifies those fit together, and you then choose how to spread
+coverage from one onto the other.
 
-The source and target should represent different ways to represent the
-same notional population in the same space. For example, a collection of
-point populations (e.g. schools) versus a collection of areal
-populations (e.g. census block groups).
+The source and target must be compatible ways to represent the same
+notional population in the same space. For example, a collection of
+point populations in one year increments (e.g. grades in schools) versus
+a collection of areal populations in age bands (e.g. census block groups
+by 5 year spans).
 
-imuMAP figures out pair-wise distances between the source and target
-spatial divisions then iteratively connects the population from the
-source to the target, first starting with bounded populations
-(e.g. public schools limited to school districts), then with
-kernel-based (e.g. private schools with no fixed boundaries) on the
-residual populations.
+The `[reproject()]` step handles these checks automatically, but you can
+check directly yourself using the `[canonicalize_*()]` functions. In
+addition to the input and output geography and demography
+specifications, you can provide allocation rules via
+`[imumap_options()]`. The allocation rules let you provide additional
+information, like school district boundaries or travel distance
+weighting, to govern allocation from the source to the target.
 
-imuMAP wraps other spatial analysis packages (consider transport or
-redist) to provide a focused interface for re-projecting coverage. \[IS
-THIS CURRENTLY COVERED?\]
+Given the input, output, and allocation specifications, `imuMAP` weights
+the connections between the source and target arrangements, then
+iteratively allocates the population from the source to the target.
 
-The connections are in terms of proportional allocations of the source
-population to the target.
+You can think of the `imuMAP` workflow a few distinct stages:
 
-The source and target populations need not precisely balance; in
-general, expect source to underfill target.
-
-The `imuMAP` workflow separates into distinct stages:
-
-- distance calculations, incorporating eligibility criteria (e.g. school
-  districts),
-- population- and distance-aware weighted connection between the initial
-  and re-projected locations
-- iterative allocation of the population
+- data transformation: `[canonicalize_geography()]`, and then
+  `[canonicalize_demography()]`
+- setting up allocation model: `[imumap_options()]`
+- and finally calculating the coverage values for the target:
+  `[reproject()]`
 
 ![imuMAP spatial allocation pipeline
 architecture.](figures/workflow.svg)
@@ -90,34 +90,34 @@ The source datasets should include the surveillance data along and the
 point location (coordinates) of the source.
 
 As an example, we consider simulated latent immune coverage estimates
-from `imuGAP::predict_sim` which are estimated across age-groups on a
-yearly scale. We specifically use coverage estimates for kindergartners
-and consider a data set of 24 school point locations (`geo_schools_sim`)
-categorized by institutional type (`Public`, `Private`, `Charter`) and
-home county (`Scruggs`, `Simone`, `Watson`).
+from `imuGAP`, which are estimated across age-groups on a yearly scale.
+We specifically use coverage estimates for kindergartners and consider a
+data set of 24 school point locations (`geo_schools_sim`) categorized by
+institutional type (`Public`, `Private`, `Charter`) and home county
+(`Scruggs`, `Simone`, `Watson`).
 
 We begin by loading `imuMAP` and `data.table`. The coverage estimates
-come from example outputs in `imuGAP`; we check which of them your
-installed `imuGAP` provides, and skip the sections that need missing
-ones:
+come from the example model fit in `imuGAP`; we check that your
+installed `imuGAP` provides it, and skip the sections that need it
+otherwise:
 
 ``` r
 
 library(imuMAP)
 library(data.table)
 
-# imuGAP example outputs used below; sections needing a missing one are skipped
+# imuGAP example data used below; sections needing a missing one are skipped
 imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
   data(package = "imuGAP")$results[, "Item"]
 } else {
   character()
 }
 has_observations <- "observations_sim" %in% imugap_data
-has_predictions <- has_observations && "predict_sim" %in% imugap_data
+has_predictions <- has_observations && "fit_sim" %in% imugap_data
 ```
 
-> **Note:** the installed `imuGAP` does not provide `predict_sim`, so
-> this vignette skips the sections that use modeled coverage.
+> **Note:** the installed `imuGAP` does not provide `fit_sim`, so this
+> vignette skips the sections that use modeled coverage.
 
 We then load the simulated school locations from `imuMAP`:
 
@@ -126,23 +126,52 @@ We then load the simulated school locations from `imuMAP`:
 data(geo_schools_sim)
 ```
 
-From `imuGAP`, we extract the median coverage estimates for
+`imuGAP` ships an example model fit, `fit_sim`, rather than its
+predictions, because predicting from a fit takes under a second. We
+predict coverage “now” at every location: a snapshot of ages 2 to 18 and
+both doses, at the latest time the fit covers every age. This is the
+standard `predict_sim` from the `imuGAP` examples.
+[`predict()`](https://rdrr.io/r/stats/predict.html) uses the last 100
+posterior draws and warns that it does not check whether so few draws
+are adequate; we silence that warning here.
+
+``` r
+
+data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")
+locs <- imuGAP::canonicalize_locations(locations_sim)
+
+# In snapshot mode `cohort` is the birth cohort of the oldest age; the latest
+# time the fit covers every age puts the youngest age in the last modeled
+# cohort, so the oldest age is `diff(range(ages))` cohorts earlier.
+ages <- 2:18
+reference_cohort <- max(populations_sim$cohort) - diff(range(ages))
+target_sim <- imuGAP::create_target(
+  location = locs$loc_id,
+  age = ages,
+  cohort = reference_cohort,
+  dose = c(1, 2),
+  mode = "snapshot"
+)
+
+predict_sim <- predict(fit_sim, target = target_sim, posterior_size = 100)
+```
+
+From these predictions, we extract the median coverage estimates for
 kindergartners at each school and county:
 
 ``` r
 
-# load simulated estimated school and county coverage data from imuGAP
-pred_sum <- summary(imuGAP::predict_sim)
+pred_sum <- summary(predict_sim)
 
 # extract median kindergarten school coverage
 schools_sim <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 1, # age == 5 & dose == 2
+  loc_id %in% geo_schools_sim$id & age == 5 & dose == 1,
   .(id = loc_id, coverage = q50) # mean
 ]
 
 # extract median county coverage
 county_sim <- pred_sum[
-  loc_id %in% c("Scruggs", "Simone", "Watson") & age == 5 & dose == 1, # age == 5 & dose == 2
+  loc_id %in% c("Scruggs", "Simone", "Watson") & age == 5 & dose == 1,
   .(id = loc_id, coverage = q50) # mean
 ]
 ```
@@ -192,12 +221,12 @@ data(populations_cbgs_sim)
 head(populations_cbgs_sim)
 #>              id  county age_min age_max population
 #>          <char>  <char>   <int>   <int>      <num>
-#> 1: 370879201011 Scruggs       0       4         12
-#> 2: 370879201011 Scruggs       5       9         57
-#> 3: 370879201011 Scruggs      10      14         98
-#> 4: 370879201011 Scruggs      15      17        106
-#> 5: 370879201012 Scruggs       0       4          0
-#> 6: 370879201012 Scruggs       5       9         26
+#> 1: 370879201011 Scruggs       0       5         12
+#> 2: 370879201011 Scruggs       5      10         57
+#> 3: 370879201011 Scruggs      10      15         98
+#> 4: 370879201011 Scruggs      15      18        106
+#> 5: 370879201012 Scruggs       0       5          0
+#> 6: 370879201012 Scruggs       5      10         26
 ```
 
 ### Data visualization
@@ -256,17 +285,6 @@ ggplot() +
     shape = 21, size = 4, color = "black", stroke = 0.8
   ) +
   theme_void()
-
-# Map school coverage data and location within CBGs
-# ggplot() + geom_sf(data = data_cbgs) +
-#    geom_sf(data = geo_schools_sim, aes(fill = coverage),
-#           shape = 21, size = 4, color = "black", stroke = 0.8) +
-#   scale_cov +
-#     #scale_fill_viridis_c(option = "inferno", begin = 0.3, end = 0.9, direction = -1) +
-#   # stat_sf_coordinates(data = geo_schools_sim, aes(size = coverage), color = "white", alpha = 0.5, ) +
-#   theme_void()
-
-# inset
 ```
 
 ------------------------------------------------------------------------
@@ -274,49 +292,92 @@ ggplot() +
 ## 2. Input Canonicalization
 
 `imuMAP` enforces schema requirements on input spatial geometries and
-demographic tables:
+demographic tables.
+[`canonicalize_geography()`](https://accidda.github.io/imuMAP/reference/canonicalize_geography.md)
+checks the source and target geometries, puts them in one CRS, and
+returns them as `list(source = , target = )`.
+[`canonicalize_demography()`](https://accidda.github.io/imuMAP/reference/canonicalize_demography.md)
+then checks the source and target demographic tables against that
+geography: every school and CBG in the geography needs demographic rows,
+and rows for places outside the geography are dropped with a message.
+[`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
+accepts either these canonical objects or plain
+`list(source = , target = )` inputs, which it canonicalizes itself.
 
-- Both source and target layers must contain a unique `id` column.
-- Coordinate Reference Systems (CRS) must be valid; if source and target
-  CRS differ,
-  [`canonicalize_spatial()`](https://accidda.github.io/imuMAP/reference/canonicalize_spatial.md)
-  automatically re-projects `source` to match `target`.
-- Geometries must be non-empty.
-
-To keep distances in metric units, we transform the target Census Block
-Groups into the North Carolina State Plane coordinate system
-(EPSG:32119).
-[`canonicalize_spatial()`](https://accidda.github.io/imuMAP/reference/canonicalize_spatial.md)
-then reprojects the school coordinates to match that CRS automatically:
+The Census Block Groups in `geo_cbgs_sim` use the North Carolina State
+Plane coordinate system (EPSG:32119), which measures distances in
+metres. The schools use longitude and latitude (WGS 84), so
+[`canonicalize_geography()`](https://accidda.github.io/imuMAP/reference/canonicalize_geography.md)
+moves them into the block groups’ coordinate system:
 
 ``` r
 
-# Transform target units to a metric projected CRS (EPSG:32119, NAD83 / NC State Plane)
-cbgs_planar <- sf::st_transform(geo_cbgs_sim, 32119)
+# Canonicalize spatial objects: verifies schemas and harmonizes CRS;
+# the source moves into the target's CRS
+geo <- canonicalize_geography(source = geo_schools_sim, target = geo_cbgs_sim)
+geo
+#> <imumap_geography>
+#> 
+#> Source:
+#> Simple feature collection with 24 features and 3 fields
+#> Geometry type: POINT
+#> Dimension:     XY
+#> Bounding box:  xmin: 216669.4 ymin: 154087.4 xmax: 272659.6 ymax: 215625.7
+#> Projected CRS: NAD83 / North Carolina
+#> First 3 features:
+#>                     id  county school_type                  geometry
+#> 1 Chickadee Elementary Scruggs      Public POINT (249087.1 215625.7)
+#> 2     Nuthatch Academy Scruggs     Private POINT (251699.4 205172.9)
+#> 3    Blue Heron School Scruggs     Charter POINT (246443.7 197266.4)
+#> 
+#> Target:
+#> Simple feature collection with 113 features and 4 fields
+#> Geometry type: MULTIPOLYGON
+#> Dimension:     XY
+#> Bounding box:  xmin: 213499.1 ymin: 146572.2 xmax: 284004.6 ymax: 233858.8
+#> Projected CRS: NAD83 / North Carolina
+#> First 3 features:
+#>             id  county    ALAND  AWATER                       geometry
+#> 1 370879201011 Scruggs 87576133 1188807 MULTIPOLYGON (((238053.6 23...
+#> 2 370879201012 Scruggs 13820534   23960 MULTIPOLYGON (((244101.1 20...
+#> 3 370879201013 Scruggs 17547391       0 MULTIPOLYGON (((240292 2118...
+```
 
-# Canonicalize spatial objects: verifies schemas and harmonizes CRS
-# canonicalize_spatial() automatically re-projects source to match sink CRS
-spatial_data <- canonicalize_spatial(
-  source = geo_schools_sim,
-  target = cbgs_planar # sink
-)
+The demographic tables pair each school’s modeled kindergarten coverage
+with its kindergarten enrollment, and each CBG with its population in
+the age band that contains kindergartners (ages 5 to 9):
 
-# Canonicalize demographic population data
-# Use the age band that contains kindergartners (ages 5 to 9)
-demographics <- canonicalize_demographics(
-  populations_cbgs_sim[age_min <= 5 & age_max >= 5, .(id, population)]
+``` r
+
+# Kindergarten enrollment per school, from the latest observed cohort
+school_enrollment <- imuGAP::observations_sim[
+  cohort == 28 & dose == 2 & age_min == 5,
+  .(id = loc_id, count = sample_n)
+]
+schools_k <- merge(schools_sim, school_enrollment, by = "id")[
+  ,
+  .(id, count, coverage, age_min = 5L, age_max = 10L)
+]
+cbgs_k <- populations_cbgs_sim[
+  age_min <= 5 & age_max > 5,
+  .(id, count = population, age_min, age_max)
+]
+
+# Canonicalize demographic data against the canonical geography
+demo <- canonicalize_demography(
+  source = schools_k,
+  target = cbgs_k,
+  geography = geo
 )
+demo
 ```
 
 ------------------------------------------------------------------------
 
-## 3. Pairwise Distances and Institutional Eligibility
+## 3. Institutional Eligibility
 
-The pairwise distances between schools and Census Block Groups remain
-stable across estimation scenarios, so we can reuse them efficiently.
-[`calc_distance_matrix()`](https://accidda.github.io/imuMAP/reference/calc_distance_matrix.md)
-computes those distances and applies the institutional eligibility
-filters:
+Schools draw students under different constraints depending on their
+type. You can express these constraints as eligibility rules:
 
 1.  **Public schools**: Students are typically constrained to reside
     within the school’s local school district / home county
@@ -337,67 +398,59 @@ rule_priv <- eligibility_rule(
   source_filter = list(school_type = c("Private", "Charter")),
   max_distance  = 40000
 )
-
-# Compute pairwise distance matrix applying both eligibility rules
-dist_mat <- calc_distance_matrix(
-  source = spatial_data$source,
-  target = spatial_data$target, # the sink
-  eligibility = eligibility_rules(rule_pub, rule_priv)
-)
-
-dist_mat
-#> <imumap_dist_matrix>
-#> Sources: 24
-#> Targets: 113
-#> Max dist cutoff: Inf
 ```
 
 ------------------------------------------------------------------------
 
-## 4. Distance Decay Kernels & Allocation Weights
+## 4. Distance Decay and Allocation Rules
 
 We model the probability that a child in a Census Block Group attends a
 given school with a distance-decay kernel weighted by the destination
 CBG’s population.
+[`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
+measures the distance from each school to each CBG centroid, in the
+metric CRS that
+[`canonicalize_geography()`](https://accidda.github.io/imuMAP/reference/canonicalize_geography.md)
+harmonized, and gives no weight to any pair the eligibility rules
+exclude.
 
 Here, we define a gravity/power decay kernel
-($`w_{ij} \propto d_{ij}^{-\beta}`$):
+($`w_{ij} \propto d_{ij}^{-\beta}`$) and collect it with the eligibility
+rules in
+[`imumap_options()`](https://accidda.github.io/imuMAP/reference/imumap_options.md):
 
 ``` r
 
-# Configure power decay kernel with beta = 2.0
-decay_kernel <- kernel_options(
-  kernel = "power",
-  params = list(power = 2.0)
+alloc_options <- imumap_options(
+  kernel_options = kernel_options(kernel = "power", params = list(power = 2.0)),
+  eligibility = eligibility_rules(rule_pub, rule_priv)
 )
 
-# Calculate normalized allocation weights matrix W
-alloc_weights <- calc_allocation_weights(
-  dist_matrix = dist_mat,
-  target_pop = demographics, # sink_pop
-  kernel_options = decay_kernel,
-  normalize = TRUE
-)
-
-alloc_weights
-#> <imumap_weights>
-#> Sources:    24
-#> Targets:    113
-#> Normalized: TRUE
-#> Format:     dgCMatrix
+alloc_options
+#> <imumap_options>
+#> Allocation:       single pass
+#> Kernel:           power
+#> Eligibility:      imumap_eligibility_rules
+#> Max distance:     Inf
+#> Oversubscription: clamp
+#> Sparse matrices:  TRUE
 ```
 
-Each row in the resulting weights matrix represents a school, and each
-column represents a Census Block Group. Because `normalize = TRUE`, each
-row sums to 1.0, which keeps total student enrollment conserved when we
-allocate across CBGs.
+[`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
+normalizes each school’s weights to sum to 1.0, which keeps total
+student enrollment conserved when it allocates across CBGs.
 
 ------------------------------------------------------------------------
 
 ## 5. Distributing Coverage from Schools to Census Block Groups
 
-Once the allocation weights are in place, we project coverage estimates
-from `imuGAP` onto the target geography.
+With the inputs and allocation rules in place, we project coverage
+estimates from `imuGAP` onto the target geography.
+
+> **Note:**
+> [`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
+> is not implemented yet, so this section and the next show the intended
+> calls without running them.
 
 ### Scenario A: Observed School Coverage (Counts)
 
@@ -414,57 +467,50 @@ obs_latest <- imuGAP::observations_sim[
 
 school_obs <- obs_latest[
   loc_id %in% geo_schools_sim$id,
-  .(id = loc_id, vaccinated = positive, total = sample_n)
+  .(id = loc_id, count = sample_n, coverage = positive / sample_n, age_min = 5L, age_max = 10L)
 ]
 
 head(school_obs, n = 3)
-#>                      id vaccinated total
-#>                  <char>      <num> <int>
-#> 1: Chickadee Elementary        120   133
-#> 2:     Nuthatch Academy        328   362
-#> 3:    Blue Heron School         99   111
 
-# Project observed counts and calculate allocated CBG coverage
-cbg_counts <- allocate(
-  coverage_data = school_obs,
-  weights       = alloc_weights
+# Project observed coverage onto Census Block Groups
+cbg_counts <- reproject(
+  geography  = geo,
+  demography = list(source = school_obs, target = cbgs_k),
+  options    = alloc_options
 )
 
 head(cbg_counts)
-#>              id vaccinated     total  coverage
-#>          <char>      <num>     <num>     <num>
-#> 1: 370879201011   5.373304  5.952924 0.9026328
-#> 2: 370879201012   6.276212  6.963669 0.9012795
-#> 3: 370879201013   3.036127  3.370891 0.9006896
-#> 4: 370879201014   0.000000  0.000000        NA
-#> 5: 370879201021   1.564945  1.733540 0.9027453
-#> 6: 370879201022  25.797807 28.609662 0.9017166
 ```
 
-### Scenario B: Bayesian Latent Coverage Predictions (`imuGAP::predict_sim`)
+### Scenario B: Bayesian Latent Coverage Predictions (`predict_sim`)
 
 Next, we project coverage using the modeled latent immune coverage
-estimates from `imuGAP::predict_sim`. We extract the model’s posterior
-mean coverage for kindergarteners at each school:
+estimates in `predict_sim`. We extract the model’s posterior mean
+coverage for kindergarteners at each school:
 
 ``` r
 
-pred_sum <- summary(imuGAP::predict_sim)
+pred_sum <- summary(predict_sim)
 
 school_modeled <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2, # age == 5 & dose == 1
+  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2,
   .(id = loc_id, coverage = q50) # mean
 ]
 
-# Add sample sizes from the observed counts
-school_modeled <- merge(school_modeled, school_obs[, .(id, total)], by = "id")
+# Add enrollment counts from the observations
+school_modeled <- merge(
+  school_modeled,
+  school_obs[, .(id, count, age_min, age_max)],
+  by = "id"
+)
 
 head(school_modeled, n = 3)
 
-# Re-project modeled mean coverage onto Census Block Groups
-cbg_modeled <- allocate(
-  coverage_data = school_modeled,
-  weights       = alloc_weights
+# Re-project modeled coverage onto Census Block Groups
+cbg_modeled <- reproject(
+  geography  = geo,
+  demography = list(source = school_modeled, target = cbgs_k),
+  options    = alloc_options
 )
 
 head(cbg_modeled)
@@ -474,38 +520,9 @@ head(cbg_modeled)
 
 ### Scenario C: Propagating Full Posterior Uncertainty
 
-[`allocate()`](https://accidda.github.io/imuMAP/reference/allocate.md)
-also propagates the full posterior distribution. If the input includes a
-posterior draws column (`draws_col`), we can project the entire
-distribution through the allocation weights matrix:
-
-``` r
-
-# Extract all MCMC draws from imuGAP prediction output
-draws_dt <- as.data.table(as.data.frame(imuGAP::predict_sim))[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2
-]
-draws_dt[, draw := paste0(chain, "_", iteration)]
-
-school_draws <- draws_dt[, .(id = loc_id, draw, coverage)]
-
-# Vectorized projection across all posterior draws
-cbg_draws <- allocate(
-  coverage_data = school_draws,
-  weights       = alloc_weights,
-  draws_col     = "draw"
-)
-
-# Summarize posterior median and 95% credible intervals per CBG
-cbg_post_summary <- cbg_draws[, .(
-  mean_cov = mean(value),
-  q2_5     = quantile(value, 0.025),
-  q50      = median(value),
-  q97_5    = quantile(value, 0.975)
-), by = id]
-
-head(cbg_post_summary)
-```
+\[TODO: propagate posterior draws through
+[`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md);
+its contract does not cover draws yet.\]
 
 ------------------------------------------------------------------------
 
@@ -518,7 +535,7 @@ distribution of vaccine coverage:
 ``` r
 
 # Join allocated coverage to planar CBG polygons
-cbg_map <- merge(cbgs_planar, cbg_modeled, by = "id")
+cbg_map <- merge(geo_cbgs_sim, cbg_modeled, by = "id")
 
 # Shared limits for all three layers, so the county and CBG maps use the same scale
 all_cov <- c(cbg_map$coverage, schools_geom$coverage)
@@ -563,11 +580,6 @@ ggplot() +
   ) +
   scale_cov +
   theme_void()
-# ggplot() + geom_sf(data = counties_data, aes(fill = coverage), alpha = 0.90) +
-#     scale_fill_viridis_c(option = "plasma", begin = 0.3, end = 0.9, direction = -1) +
-#   geom_sf(data = geo_schools_sim, aes(fill = coverage),
-#           shape = 21, size = 4, color = "black", stroke = 0.8) +
-#   theme_void()
 ```
 
 \[REDO THE FOLLOWING WITH GGPLOT\]
@@ -577,14 +589,14 @@ ggplot() +
 # Make plots of number of unvaccinated kids
 
 # 1. Counts of children per CBG from projected coverage and known population
-cbg_kids <- merge(cbg_modeled, demographics[, .(id, population)], by = "id")
+cbg_kids <- cbg_modeled[, .(id, population, coverage)]
 cbg_kids[, `:=`(
   vaccinated   = population * coverage,
   unvaccinated = population * (1 - coverage)
 )]
 
 # 2. Join to the planar CBG polygons (contains coverage, population, vaccinated, unvaccinated)
-cbg_map <- merge(cbgs_planar, cbg_kids, by = "id")
+cbg_map <- merge(geo_cbgs_sim, cbg_kids, by = "id")
 
 # 3. `bounds` keeps coverage within 0-1 but lets counts go higher
 make_breaks <- function(x, n = 8, bounds = c(0, 1)) {
@@ -610,11 +622,11 @@ plot_cbg_map <- function(cbg_map, var, schools, main = var, n = 8,
 }
 
 # # Coverage (a proportion)
-# plot_cbg_map(cbg_map, "coverage", spatial_data$source,
+# plot_cbg_map(cbg_map, "coverage", geo$source,
 #              main = "Projected Vaccine Coverage by Census Block Group")
 
 # Unvaccinated children (a count)
-plot_cbg_map(cbg_map, "unvaccinated", spatial_data$source,
+plot_cbg_map(cbg_map, "unvaccinated", geo$source,
   main = "Unvaccinated Children by Census Block Group",
   bounds = c(0, Inf)
 )

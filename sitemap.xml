@@ -9,15 +9,9 @@
 <url><loc>https://accidda.github.io/imuMAP/authors.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/index.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/news/index.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/allocate.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/allocation_tier.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/calc_allocation_weights.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/calc_distance_matrix.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/calc_iterative_weights.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_demographics.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_spatial.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/dim.imumap_dist_matrix.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/dim.imumap_weights.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_demography.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/canonicalize_geography.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/eligibility_rule.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/eligibility_rules.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/geo_cbgs_sim.html</loc></url>
@@ -28,13 +22,11 @@
 <url><loc>https://accidda.github.io/imuMAP/reference/kernel_options.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/populations_cbgs_sim.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_allocation_tier.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_dist_matrix.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_demography.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_eligibility_rule.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_iterative_weights.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_geography.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_kernel_options.html</loc></url>
 <url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_options.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/print.imumap_weights.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/print.summary_imumap_iterative_weights.html</loc></url>
-<url><loc>https://accidda.github.io/imuMAP/reference/summary.imumap_iterative_weights.html</loc></url>
+<url><loc>https://accidda.github.io/imuMAP/reference/reproject.html</loc></url>
 </urlset>
 
