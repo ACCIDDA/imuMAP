@@ -133,3 +133,37 @@ test_that("a logical eligibility matrix applies to every part of a feature", {
   expect_equal(as.numeric(w$weights["s1", "c1"]), 0)
   expect_equal(as.numeric(w$weights["s1", "c2"]), 1)
 })
+
+test_that("calc_allocation_weights reuses distances across populations", {
+  a <- edge_source(tgt_pop = c(100, 300))
+  b <- edge_source(tgt_pop = c(300, 100))
+
+  # distances come from the geometry alone, so one matrix serves both
+  base <- split_geography(a$geography)
+  dist <- calc_part_distances(base, uniform)
+  wa <- calc_allocation_weights(
+    a$geography,
+    a$demography,
+    uniform,
+    set_populations(base, a$demography),
+    dist
+  )
+  wb <- calc_allocation_weights(
+    b$geography,
+    b$demography,
+    uniform,
+    set_populations(base, b$demography),
+    dist
+  )
+
+  expect_equal(
+    wa$weights,
+    calc_allocation_weights(a$geography, a$demography, uniform)$weights
+  )
+  expect_equal(
+    wb$weights,
+    calc_allocation_weights(b$geography, b$demography, uniform)$weights
+  )
+  expect_equal(unname(wa$weights[1, ]), c(0.25, 0.75))
+  expect_equal(unname(wb$weights[1, ]), c(0.75, 0.25))
+})

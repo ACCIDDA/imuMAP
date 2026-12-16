@@ -1095,8 +1095,8 @@ print.imumap_demography <- function(x, ...) {
 #'   [canonicalize_geography()] and [canonicalize_demography()] guarantee
 #'   and does not re-validate.
 #'
-#'   Populations sum over all age bands: source `count` per source ID and
-#'   target `count` per target ID.
+#'   Populations sum over all age bands in `demography`: source `count` per
+#'   source ID and target `count` per target ID.
 #'
 #' @param geography an `imumap_geography` object.
 #' @param demography an `imumap_demography` object canonicalized against
@@ -1104,26 +1104,73 @@ print.imumap_demography <- function(x, ...) {
 #'
 #' @return a list with elements:
 #'   - `source`: the source `sf` layer.
-#'   - `target`: the target `sf` layer.
+#'   - `target`: the target `sf` layer, one row per polygon part.
 #'   - `source_count`: a named numeric vector of source counts, aligned to
 #'     `source$id`.
 #'   - `target_population`: a named numeric vector of target populations,
-#'     aligned to `target$id` (`0` for targets without a matching row).
+#'     aligned to the rows of `target` (`0` for targets without a matching
+#'     row).
+#'   - `target_units`, `part_unit`: the target feature IDs, and the feature
+#'     ID of each `target` row.
 #'
 #' @keywords internal
 #' @noRd
-#' @autoglobal
 split_inputs <- function(geography, demography) {
-  src <- geography$source
-  unit_ids <- as.character(geography$target$id)
+  parts <- split_geography(geography)
+  set_populations(parts, demography)
+}
 
-  # one target row per polygon part, so each part is allocated to by its own
-  # centroid; attributes repeat across the parts of a feature
+#' @title Split the Target Layer into Polygon Parts
+#'
+#' @description The geometric half of `split_inputs()`: one target row per
+#'   polygon part, so each part is allocated to by its own centroid, with
+#'   attributes repeated across the parts of a feature. Populations are not
+#'   set; see `set_populations()`.
+#'
+#' @param geography an `imumap_geography` object.
+#'
+#' @return a list with elements `source`, `target`, `target_units`,
+#'   `part_unit` (as for `split_inputs()`) and `part_share`, the share of its
+#'   feature's area held by each part.
+#'
+#' @keywords internal
+#' @noRd
+split_geography <- function(geography) {
+  unit_ids <- as.character(geography$target$id)
   tgt <- suppressWarnings(
     sf::st_cast(sf::st_cast(geography$target, "MULTIPOLYGON"), "POLYGON")
   )
   part_unit <- as.character(tgt$id)
 
+  part_area <- as.numeric(sf::st_area(tgt))
+  unit_area <- tapply(part_area, factor(part_unit, levels = unit_ids), sum)
+
+  list(
+    source = geography$source,
+    target = tgt,
+    target_units = unit_ids,
+    part_unit = part_unit,
+    part_share = part_area / as.numeric(unit_area[part_unit])
+  )
+}
+
+#' @title Set Populations on Split Geography
+#'
+#' @description The demographic half of `split_inputs()`: sums `count` per ID
+#'   over the rows of `demography`, and divides each target feature's
+#'   population between its parts by area.
+#'
+#' @param parts the list returned by `split_geography()`.
+#' @param demography an `imumap_demography` object canonicalized against the
+#'   geography `parts` came from; it may hold a subset of age bands.
+#'
+#' @return `parts` with `source_count` and `target_population` added, as
+#'   described for `split_inputs()`.
+#'
+#' @keywords internal
+#' @noRd
+#' @autoglobal
+set_populations <- function(parts, demography) {
   src_count <- demography$source[, .(n = sum(count, na.rm = TRUE)), by = id]
   tgt_pop <- demography$target[, .(n = sum(count, na.rm = TRUE)), by = id]
 
@@ -1136,21 +1183,13 @@ split_inputs <- function(geography, demography) {
   }
 
   # a feature's population is divided between its parts by area
-  unit_pop <- aligned(tgt_pop, unit_ids)
-  part_area <- as.numeric(sf::st_area(tgt))
-  unit_area <- tapply(part_area, factor(part_unit, levels = unit_ids), sum)
-  part_pop <- unname(
-    unit_pop[part_unit] * part_area / as.numeric(unit_area[part_unit])
-  )
+  unit_pop <- aligned(tgt_pop, parts$target_units)
+  part_pop <- unname(unit_pop[parts$part_unit] * parts$part_share)
 
-  list(
-    source = src,
-    target = tgt,
-    source_count = aligned(src_count, src$id),
-    target_population = stats::setNames(part_pop, part_unit),
-    target_units = unit_ids,
-    part_unit = part_unit
-  )
+  parts$source_count <- aligned(src_count, parts$source$id)
+  parts$target_population <- stats::setNames(part_pop, parts$part_unit)
+  parts$part_share <- NULL
+  parts
 }
 
 #' @title Collapse Target Parts to Target Features
