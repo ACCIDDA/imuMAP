@@ -68,7 +68,7 @@ jobs:
           name: coverage-data
 
       - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           # TODO: restore strict uploads once Codecov is set up for imuMAP (needs
           # a CODECOV_TOKEN secret); was: github.event_name != 'pull_request' ||
