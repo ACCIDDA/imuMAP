@@ -76,3 +76,66 @@ NULL
 #' @docType data
 #' @keywords datasets
 NULL
+
+#' @title Simulated ZIP Code Tabulation Area Boundaries
+#'
+#' @description Polygon geometries for 23 ZIP Code Tabulation Areas (ZCTAs)
+#'   across the three simulated counties (Scruggs, Simone, Watson). ZCTAs are
+#'   the Census Bureau's area approximations of USPS ZIP codes, built from census
+#'   blocks. We use them as an alternative, coarser set of target spatial units
+#'   to the Census Block Groups in [geo_cbgs_sim].
+#'
+#'   ZCTAs do not nest within counties. We assign each ZCTA to the county that
+#'   holds the largest share of its land area and keep the ZCTAs assigned to the
+#'   three counties. Some ZCTAs therefore extend past the county boundaries, and
+#'   a few edge areas of the counties fall in no ZCTA.
+#'
+#' @format An `sf` data frame with 23 features and 4 fields:
+#' \describe{
+#'   \item{id}{5-digit ZCTA code.}
+#'   \item{county}{simulated name of the county holding most of the ZCTA's land
+#'     ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{ALAND}{land area in square meters.}
+#'   \item{AWATER}{water area in square meters.}
+#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in NAD83 / North Carolina
+#'     State Plane (EPSG:32119), a projected CRS in metres.}
+#' }
+#'
+#' @source Geometries from the US Census Bureau 2020 cartographic boundary ZCTA
+#'   file via `tigris`; county assignments from the Census Bureau 2020
+#'   ZCTA-to-county relationship file, relabeled with simulated county names;
+#'   see `data-raw/zctas_data.R`.
+#' @examples
+#' data(geo_zctas_sim)
+#' head(geo_zctas_sim)
+#' @name geo_zctas_sim
+#' @docType data
+#' @keywords datasets
+NULL
+
+#' @title Simulated Child Populations by ZIP Code Tabulation Area and Age Band
+#'
+#' @description Child population counts for each ZIP Code Tabulation Area in
+#'   [geo_zctas_sim], split into age bands from birth through age 17 so examples
+#'   can work with mixed-age populations. Counts cover each whole ZCTA, including
+#'   any part outside the three counties.
+#'
+#' @format A `data.table` with 92 rows (23 ZCTAs by 4 age bands) and 5 fields:
+#' \describe{
+#'   \item{id}{5-digit ZCTA code, matching `geo_zctas_sim$id`.}
+#'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{age_min}{integer lower bound of the age band, in years (inclusive).}
+#'   \item{age_max}{integer upper bound of the age band, in years (exclusive),
+#'     so the band for ages 5 to 9 has `age_max = 10`.}
+#'   \item{population}{numeric population count in the age band.}
+#' }
+#'
+#' @source US Census Bureau 2024 American Community Survey 5-year estimates,
+#'   table B01001 (sex by age), via `tidycensus`; see `data-raw/zctas_data.R`.
+#' @examples
+#' data(populations_zctas_sim)
+#' head(populations_zctas_sim)
+#' @name populations_zctas_sim
+#' @docType data
+#' @keywords datasets
+NULL
