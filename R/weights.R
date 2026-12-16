@@ -10,6 +10,12 @@
 #' @param demography an `imumap_demography` object canonicalized against
 #'   `geography` by [canonicalize_demography()].
 #' @param options an `imumap_options` object from [imumap_options()].
+#' @param parts the list returned by `split_geography()` with populations
+#'   set (see `split_inputs()`), holding the populations that weight the
+#'   targets (default: from `geography` and `demography`).
+#' @param dist_matrix an `imumap_dist_matrix` from `calc_part_distances()`
+#'   for `parts`, which may be computed once and shared across demographies
+#'   of the same geography (default: computed from `parts`).
 #'
 #' @return an `imumap_weights` object, a list with elements:
 #'   - `weights`: the source-by-target weights matrix; each row sums to 1, or
@@ -20,14 +26,13 @@
 #'
 #' @keywords internal
 #' @noRd
-calc_allocation_weights <- function(geography, demography, options) {
-  parts <- split_inputs(geography, demography)
-  dist_matrix <- calc_distance_matrix(
-    parts$source,
-    parts$target,
-    max_distance = options$max_distance,
-    eligibility = expand_eligibility(options$eligibility, parts)
-  )
+calc_allocation_weights <- function(
+  geography,
+  demography,
+  options,
+  parts = split_inputs(geography, demography),
+  dist_matrix = calc_part_distances(parts, options)
+) {
   kernel_options <- options$kernel_options
 
   d <- dist_matrix$matrix

@@ -56,6 +56,29 @@ calc_distance_matrix <- function(
   )
 }
 
+#' @title Calculate Distances Between Source Features and Target Parts
+#'
+#' @description Computes the `imumap_dist_matrix` for the source features and
+#'   target polygon parts of `parts`, applying the maximum distance and
+#'   eligibility from `options`. Distances and eligibility do not depend on
+#'   population, so one result serves every age band.
+#'
+#' @param parts the list returned by `split_geography()` or `split_inputs()`.
+#' @param options an `imumap_options` object from [imumap_options()].
+#'
+#' @return an `imumap_dist_matrix` object with one column per target part.
+#'
+#' @keywords internal
+#' @noRd
+calc_part_distances <- function(parts, options) {
+  calc_distance_matrix(
+    parts$source,
+    parts$target,
+    max_distance = options$max_distance,
+    eligibility = expand_eligibility(options$eligibility, parts)
+  )
+}
+
 #' @title Print Distance Matrix Summary
 #'
 #' @description Prints a concise summary of an `imumap_dist_matrix` object.

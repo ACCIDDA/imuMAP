@@ -17,6 +17,12 @@
 #'   `geography` by [canonicalize_demography()].
 #' @param options an `imumap_options` object from [imumap_options()], with
 #'   non-`NULL` `tiers`.
+#' @param parts the list returned by `split_geography()` with populations
+#'   set (see `split_inputs()`), holding the populations that weight the
+#'   targets (default: from `geography` and `demography`).
+#' @param dist_matrix an `imumap_dist_matrix` from `calc_part_distances()`
+#'   for `parts`, which may be computed once and shared across demographies
+#'   of the same geography (default: computed from `parts`).
 #'
 #' @return an object of class `c("imumap_iterative_weights", "imumap_weights")`,
 #'   a list with elements:
@@ -31,17 +37,15 @@
 #'
 #' @keywords internal
 #' @noRd
-calc_iterative_weights <- function(geography, demography, options) {
+calc_iterative_weights <- function(
+  geography,
+  demography,
+  options,
+  parts = split_inputs(geography, demography),
+  dist_matrix = calc_part_distances(parts, options)
+) {
   tiers <- options$tiers
   oversubscription <- options$oversubscription
-
-  parts <- split_inputs(geography, demography)
-  dist_matrix <- calc_distance_matrix(
-    parts$source,
-    parts$target,
-    max_distance = options$max_distance,
-    eligibility = expand_eligibility(options$eligibility, parts)
-  )
 
   d_mat <- dist_matrix$matrix
   src_ids <- dist_matrix$source_ids

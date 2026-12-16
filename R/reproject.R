@@ -130,6 +130,11 @@ reproject <- function(
   tgt <- demography$target
   bands <- unique(tgt[, c("age_min", "age_max")])
 
+  # distances and eligibility do not depend on age, so compute them once, at
+  # the level of target polygon parts, and reuse them in every band
+  base_parts <- split_geography(geography)
+  dist_matrix <- calc_part_distances(base_parts, options)
+
   out <- data.table::rbindlist(lapply(seq_len(nrow(bands)), function(i) {
     lo <- bands$age_min[i]
     hi <- bands$age_max[i]
@@ -142,10 +147,23 @@ reproject <- function(
     band_demography <- demography
     band_demography$source <- band_src
     band_demography$target <- pop
+    band_parts <- set_populations(base_parts, band_demography)
     weights <- if (is.null(options$tiers)) {
-      calc_allocation_weights(geography, band_demography, options)
+      calc_allocation_weights(
+        geography,
+        band_demography,
+        options,
+        band_parts,
+        dist_matrix
+      )
     } else {
-      calc_iterative_weights(geography, band_demography, options)
+      calc_iterative_weights(
+        geography,
+        band_demography,
+        options,
+        band_parts,
+        dist_matrix
+      )
     }
     allocated <- allocate(coverage_data = band_src, weights = weights)
 
