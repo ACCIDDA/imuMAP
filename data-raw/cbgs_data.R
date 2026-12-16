@@ -20,7 +20,9 @@ county_names <- c("087" = "Scruggs", "099" = "Simone", "175" = "Watson")
 age_vars <- data.table(
   variable = sprintf("B01001_%03d", c(3:6, 27:30)),
   age_min = rep(c(0L, 5L, 10L, 15L), times = 2L),
-  age_max = rep(c(4L, 9L, 14L, 17L), times = 2L)
+  # ACS labels the bands "5 to 9 years" and so on; store them as the
+  # half-open bands [age_min, age_max) that `imuGAP` and `imuMAP` use
+  age_max = rep(c(5L, 10L, 15L, 18L), times = 2L)
 )
 
 acs <- get_acs(
@@ -33,13 +35,17 @@ acs <- get_acs(
   keep_geo_vars = TRUE
 )
 
-# Spatial layer: one polygon per CBG, as an `sf` object
+# Spatial layer: one polygon per CBG, as an `sf` object. `get_acs()` already
+# returns generalized cartographic boundaries, so we do not simplify further:
+# `st_simplify()` works polygon by polygon, moves shared edges apart, and
+# leaves sliver overlaps that `canonicalize_geography()` rejects.
+# Store the layer in a projected CRS in metres (NAD83 / North Carolina State
+# Plane), so distances and geometry checks are planar without a transform.
 geo_cbgs_sim <- acs[
   !duplicated(acs$GEOID),
   c("GEOID", "COUNTYFP", "ALAND", "AWATER")
 ] |>
-  st_transform(4326) |>
-  st_simplify(preserveTopology = TRUE, dTolerance = 50)
+  st_transform(32119)
 geo_cbgs_sim$county <- unname(county_names[geo_cbgs_sim$COUNTYFP])
 names(geo_cbgs_sim)[names(geo_cbgs_sim) == "GEOID"] <- "id"
 geo_cbgs_sim <- geo_cbgs_sim[order(geo_cbgs_sim$id), ]

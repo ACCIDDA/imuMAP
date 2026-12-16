@@ -1,47 +1,30 @@
-#' @title Re-project / Allocate Coverage Estimates Across Spatial Units
+#' @title Allocate Source Coverage Across Targets
 #'
 #' @description Projects source-level coverage data (or Bayesian posterior
 #'   draws) across target spatial units using pre-computed allocation weights.
+#'   An internal step of [reproject()].
 #'
-#' @param coverage_data A `data.frame` or `data.table` containing source-level
-#'   observations with column `id` (matching `weights` source IDs) and numeric
-#'   columns such as `vaccinated`, `total` (or `coverage`).
-#' @param weights An `imumap_weights` object created by `calc_allocation_weights()`
+#' @param coverage_data a [data.frame()] of source-level values with column
+#'   `id` (matching `weights` source IDs) and either `vaccinated` and `total`,
+#'   `coverage` and `total`, or a value column alongside `draws_col`.
+#' @param weights an `imumap_weights` object from `calc_allocation_weights()`
 #'   or `calc_iterative_weights()`.
-#' @param age_alignment Character specifying age harmonization method (`"uniform"`,
-#'   `"proportional"`, or `"exact"`). Default is `"uniform"`.
-#' @param draws_col Optional character naming the column representing posterior draws.
-#' @param options An `imumap_options` object.
+#' @param draws_col string naming the posterior draws column, or `NULL` when
+#'   `coverage_data` holds no draws.
 #'
-#' @return A tidy `data.table` with allocated estimates by target `id`.
-#'
-#' @examples
-#' pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
-#' src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-#' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-#' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
-#' dmat <- calc_distance_matrix(src, tgt)
-#' w <- calc_allocation_weights(dmat)
-#' cov_data <- data.frame(id = c("s1", "s2"), vaccinated = c(80, 95), total = c(100, 100))
-#' res <- allocate(cov_data, w)
+#' @return a [data.table::data.table()] of allocated values by target `id`.
 #'
 #' @importFrom stats setNames
 #' @importFrom data.table as.data.table data.table rbindlist
-#' @export
-allocate <- function(
-  coverage_data,
-  weights,
-  age_alignment = c("uniform", "proportional", "exact"),
-  draws_col = NULL,
-  options = imuMAP::imumap_options()
-) {
+#' @keywords internal
+#' @noRd
+allocate <- function(coverage_data, weights, draws_col = NULL) {
   stop_fmt_if(
     !inherits(weights, "imumap_weights"),
     ERR_INVALID_WEIGHTS,
     arg = "weights"
   )
 
-  age_alignment <- match.arg(age_alignment)
   cov_dt <- data.table::as.data.table(coverage_data)
 
   stop_fmt_if(

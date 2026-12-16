@@ -1,57 +1,37 @@
-#' @title Calculate Spatial Allocation Weights Matrix
+#' @title Calculate Single-Pass Allocation Weights
 #'
-#' @description Combines pairwise spatial distances, target population counts,
-#'   and distance decay kernels into an allocation weights matrix mapping sources
-#'   to targets.
+#' @description Combines pairwise source-to-target distances, target
+#'   populations, and distance decay kernels into a row-normalized allocation
+#'   weights matrix mapping sources to targets. An internal step of
+#'   [reproject()]; relies on the canonical invariants and validated options.
 #'
-#' @param dist_matrix An `imumap_dist_matrix` object created by `calc_distance_matrix()`.
-#' @param target_pop Optional `data.frame` or `imumap_demographics` object containing
-#'   target demographic population counts (must include `id` and `population`).
-#' @param kernel_options An `imumap_kernel_options` object, or a list of
-#'   `imumap_kernel_options` objects (if different source ids are assigned
-#'   different kernels). Defaults to `kernel_options("gravity")`.
-#' @param normalize Logical. If `TRUE`, normalizes weights so each source row
-#'   sums to 1. Defaults to `TRUE`.
-#' @param sparse Logical. If `TRUE`, stores weights as a sparse `dgCMatrix`.
-#'   Defaults to `TRUE`.
+#' @param geography an `imumap_geography` object from
+#'   [canonicalize_geography()].
+#' @param demography an `imumap_demography` object canonicalized against
+#'   `geography` by [canonicalize_demography()].
+#' @param options an `imumap_options` object from [imumap_options()].
 #'
-#' @return An S3 object of class `imumap_weights`.
+#' @return an `imumap_weights` object, a list with elements:
+#'   - `weights`: the source-by-target weights matrix; each row sums to 1, or
+#'     to 0 for a source with no eligible target.
+#'   - `source_ids`, `target_ids`: character vectors of row and column IDs.
+#'   - `normalized`: `TRUE`.
+#'   - `kernel_options`: the kernel configuration used.
 #'
-#' @examples
-#' pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
-#' src <- sf::st_sf(id = c("s1", "s2"), geometry = pts)
-#' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-#' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
-#' dmat <- calc_distance_matrix(src, tgt)
-#' w <- calc_allocation_weights(dmat) # uses default single gravity kernel
-#'
-#' # Use a list of kernel options, matched to source ids by regular expression
-#' w <- calc_allocation_weights(
-#'   dist_matrix = dmat,
-#'   kernel_options = list(
-#'     "." = kernel_options("power", list(power = 2)), # all sources
-#'     "^s2$" = kernel_options("uniform") # source s2
-#'   )
-#' )
-#'
-#' @importFrom stats setNames
-#' @export
-calc_allocation_weights <- function(
-  dist_matrix,
-  target_pop = NULL,
-  kernel_options = imuMAP::kernel_options("gravity"),
-  normalize = TRUE,
-  sparse = TRUE
-) {
-  stop_fmt_if(
-    !inherits(dist_matrix, "imumap_dist_matrix"),
-    ERR_INVALID_DIST_MATRIX,
-    arg = "dist_matrix"
+#' @keywords internal
+#' @noRd
+calc_allocation_weights <- function(geography, demography, options) {
+  parts <- split_inputs(geography, demography)
+  dist_matrix <- calc_distance_matrix(
+    parts$source,
+    parts$target,
+    max_distance = options$max_distance,
+    eligibility = expand_eligibility(options$eligibility, parts)
   )
+  kernel_options <- options$kernel_options
 
   d <- dist_matrix$matrix
   src_ids <- dist_matrix$source_ids
-  tgt_ids <- dist_matrix$target_ids
 
   # Compute decay weights
   if (inherits(kernel_options, "imumap_kernel_options")) {
@@ -69,29 +49,20 @@ calc_allocation_weights <- function(
         )
       }
     }
-  } else {
-    stop_fmt_if(TRUE, ERR_INVALID_KERNEL_OPTIONS, arg = "kernel_options")
   }
 
-  # Apply population weighting
-  if (!is.null(target_pop)) {
-    pop_dt <- canonicalize_demographics(target_pop)
-    pop_vec <- setNames(pop_dt$population, pop_dt$id)
-    matched_pops <- pop_vec[tgt_ids]
-    matched_pops[is.na(matched_pops)] <- 0
-
-    # Multiply each column j by pop_j
-    w <- sweep(w, 2, matched_pops, "*")
-  }
+  # Scale each target column by its population
+  w <- sweep(w, 2, parts$target_population, "*")
 
   # Normalize each source row to sum to 1
-  if (isTRUE(normalize)) {
-    row_sums <- rowSums(w)
-    row_sums[row_sums == 0] <- 1 # Prevent division by zero
-    w <- w / row_sums
-  }
+  row_sums <- rowSums(w)
+  row_sums[row_sums == 0] <- 1 # Prevent division by zero
+  w <- w / row_sums
 
-  if (isTRUE(sparse)) {
+  # Sum the weights of each feature's polygon parts
+  w <- collapse_parts(w, parts)
+
+  if (isTRUE(options$sparse)) {
     w_mat <- Matrix::Matrix(w, sparse = TRUE)
   } else {
     w_mat <- w
@@ -101,8 +72,8 @@ calc_allocation_weights <- function(
     list(
       weights = w_mat,
       source_ids = src_ids,
-      target_ids = tgt_ids,
-      normalized = normalize,
+      target_ids = parts$target_units,
+      normalized = TRUE,
       kernel_options = kernel_options
     ),
     class = "imumap_weights"
@@ -117,6 +88,8 @@ calc_allocation_weights <- function(
 #' @param ... Additional arguments passed to print methods.
 #'
 #' @return The object `x`, invisibly.
+#' @keywords internal
+#' @noRd
 #' @export
 print.imumap_weights <- function(x, ...) {
   cat(
@@ -144,6 +117,8 @@ print.imumap_weights <- function(x, ...) {
 #'
 #' @param x An `imumap_weights` object.
 #' @return Integer vector of length 2.
+#' @keywords internal
+#' @noRd
 #' @export
 dim.imumap_weights <- function(x) {
   dim(x$weights)

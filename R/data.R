@@ -35,8 +35,8 @@ NULL
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{ALAND}{land area in square meters.}
 #'   \item{AWATER}{water area in square meters.}
-#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in WGS 84 (EPSG:4326),
-#'     simplified to reduce size.}
+#'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in NAD83 / North Carolina
+#'     State Plane (EPSG:32119), a projected CRS in metres.}
 #' }
 #'
 #' @source Geometries from US Census Bureau 2024 American Community Survey
@@ -62,7 +62,8 @@ NULL
 #'   \item{id}{Census Block Group GEOID, matching `geo_cbgs_sim$id`.}
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{age_min}{integer lower bound of the age band, in years (inclusive).}
-#'   \item{age_max}{integer upper bound of the age band, in years (inclusive).}
+#'   \item{age_max}{integer upper bound of the age band, in years (exclusive),
+#'     so the band for ages 5 to 9 has `age_max = 10`.}
 #'   \item{population}{numeric population count in the age band.}
 #' }
 #'

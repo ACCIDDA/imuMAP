@@ -1,124 +1,56 @@
 #' @title Compute Multi-Tier Iterative Allocation Weights
 #'
 #' @description Iteratively allocates source populations to target geographic
-#'   units across sequential tiers (e.g. district-bounded public schools
-#'   followed by kernel-based private schools allocating against residual capacity).
+#'   units across the sequential tiers in `options` (e.g. district-bounded
+#'   public schools followed by kernel-based private schools allocating
+#'   against residual capacity). An internal step of [reproject()]; relies on
+#'   the canonical invariants and validated options, which must set `tiers`.
 #'
-#' @param dist_matrix An `imumap_dist_matrix` object created by `calc_distance_matrix()`.
-#' @param source_pop A `data.frame`, `data.table`, or named numeric vector containing
-#'   source population counts (must contain `id` and `population`, or `total`).
-#' @param target_pop A `data.frame` or `imumap_demographics` object containing target
-#'   capacity counts (must contain `id` and `population`).
-#' @param tiers A list of `imumap_allocation_tier` objects in sequential order of execution.
-#' @param source_data Optional `data.frame` or `sf` object containing source metadata
-#'   used for filtering tiers. If `NULL`, metadata is extracted from `source_pop`.
-#' @param oversubscription Character strategy for targets where allocated demand exceeds
-#'   remaining capacity: `"clamp"` (truncate residual capacity at 0, default),
-#'   `"proportional"` (scale down flows into saturated targets), or `"warn"`.
-#' @param sparse Logical. If `TRUE`, returns composite weights as a sparse `dgCMatrix`.
-#'   Default is `TRUE`.
+#'   Source populations are the source `count` values and target capacities
+#'   the target `population` values in `demography`, each summed over the
+#'   source age groups. Tier `source_filter`s select on the source attribute
+#'   columns of `geography`.
 #'
-#' @return An S3 object of class `c("imumap_iterative_weights", "imumap_weights")`
-#'   containing:
-#'   \describe{
-#'     \item{weights}{Composite \eqn{M \times N} allocation weights matrix (rows sum to 1.0).}
-#'     \item{source_ids}{Character vector of source identifiers.}
-#'     \item{target_ids}{Character vector of target identifiers.}
-#'     \item{residual_capacity}{Named numeric vector of final unallocated target population.}
-#'     \item{tier_results}{Named list of allocated flows and weights per tier.}
-#'     \item{diagnostics}{Summary data.table of capacity utilization and oversubscription.}
-#'   }
+#' @param geography an `imumap_geography` object from
+#'   [canonicalize_geography()].
+#' @param demography an `imumap_demography` object canonicalized against
+#'   `geography` by [canonicalize_demography()].
+#' @param options an `imumap_options` object from [imumap_options()], with
+#'   non-`NULL` `tiers`.
 #'
-#' @examples
-#' pts <- sf::st_sfc(sf::st_point(c(0, 0)), sf::st_point(c(1, 1)), crs = 3857)
-#' src <- sf::st_sf(id = c("s1", "s2"), school_type = c("Public", "Private"), geometry = pts)
-#' tgt_pts <- sf::st_sfc(sf::st_point(c(0, 0.5)), sf::st_point(c(1, 1.5)), crs = 3857)
-#' tgt <- sf::st_sf(id = c("c1", "c2"), geometry = tgt_pts)
-#' dmat <- calc_distance_matrix(src, tgt)
+#' @return an object of class `c("imumap_iterative_weights", "imumap_weights")`,
+#'   a list with elements:
+#'   - `weights`: the composite source-by-target weights matrix (rows sum
+#'     to 1).
+#'   - `source_ids`, `target_ids`: character vectors of row and column IDs.
+#'   - `residual_capacity`: a named numeric vector of unallocated target
+#'     population.
+#'   - `tier_results`: a named list of allocated flows and weights per tier.
+#'   - `diagnostics`: a `data.table` of capacity utilization per target.
+#'   - `oversubscription`: a `data.table` of oversubscribed targets, or `NULL`.
 #'
-#' src_pop <- data.frame(id = c("s1", "s2"), population = c(100, 50))
-#' tgt_pop <- data.frame(id = c("c1", "c2"), population = c(120, 80))
-#'
-#' t1 <- allocation_tier("pub", source_filter = list(school_type = "Public"))
-#' t2 <- allocation_tier("priv", source_filter = list(school_type = "Private"))
-#'
-#' res <- calc_iterative_weights(dmat, src_pop, tgt_pop, list(t1, t2), source_data = src)
-#'
-#' @importFrom stats setNames
-#' @export
-calc_iterative_weights <- function(
-  dist_matrix,
-  source_pop,
-  target_pop,
-  tiers,
-  source_data = NULL,
-  oversubscription = c("clamp", "proportional", "warn"),
-  sparse = TRUE
-) {
-  stop_fmt_if(
-    !inherits(dist_matrix, "imumap_dist_matrix"),
-    ERR_INVALID_DIST_MATRIX,
-    arg = "dist_matrix"
+#' @keywords internal
+#' @noRd
+calc_iterative_weights <- function(geography, demography, options) {
+  tiers <- options$tiers
+  oversubscription <- options$oversubscription
+
+  parts <- split_inputs(geography, demography)
+  dist_matrix <- calc_distance_matrix(
+    parts$source,
+    parts$target,
+    max_distance = options$max_distance,
+    eligibility = expand_eligibility(options$eligibility, parts)
   )
 
-  oversubscription <- match.arg(oversubscription)
   d_mat <- dist_matrix$matrix
   src_ids <- dist_matrix$source_ids
   tgt_ids <- dist_matrix$target_ids
   n_src <- length(src_ids)
   n_tgt <- length(tgt_ids)
-
-  # Canonicalize source population
-  if (is.numeric(source_pop) && !is.null(names(source_pop))) {
-    src_pop_vec <- source_pop[src_ids]
-  } else {
-    stop_fmt_if(
-      !is.data.frame(source_pop),
-      ERR_MISSING_COLUMN,
-      col = "data.frame",
-      name = "source_pop"
-    )
-    sp_dt <- data.table::as.data.table(source_pop)
-    stop_fmt_if(
-      !"id" %in% names(sp_dt),
-      ERR_MISSING_COLUMN,
-      col = "id",
-      name = "source_pop"
-    )
-    pop_col <- if ("population" %in% names(sp_dt)) {
-      "population"
-    } else if ("total" %in% names(sp_dt)) {
-      "total"
-    } else {
-      NULL
-    }
-    stop_fmt_if(
-      is.null(pop_col),
-      ERR_MISSING_COLUMN,
-      col = "population or total",
-      name = "source_pop"
-    )
-    src_pop_vec <- setNames(
-      as.numeric(sp_dt[[pop_col]]),
-      as.character(sp_dt$id)
-    )[src_ids]
-  }
-  src_pop_vec[is.na(src_pop_vec)] <- 0
-
-  # Canonicalize target population
-  tgt_dt <- canonicalize_demographics(target_pop)
-  tgt_pop_vec <- setNames(tgt_dt$population, tgt_dt$id)[tgt_ids]
-  tgt_pop_vec[is.na(tgt_pop_vec)] <- 0
-
-  # Source metadata for filtering tiers
-  src_meta <- if (!is.null(source_data)) {
-    data.table::as.data.table(source_data)
-  } else if (is.data.frame(source_pop)) {
-    data.table::as.data.table(source_pop)
-  } else {
-    data.table::data.table(id = src_ids)
-  }
-  src_meta$id <- as.character(src_meta$id)
+  src_pop_vec <- parts$source_count
+  tgt_pop_vec <- parts$target_population
+  src_meta <- parts$source
 
   # Validate and partition sources across tiers
   tier_indices <- validate_tiers(tiers, src_meta)
@@ -221,14 +153,31 @@ calc_iterative_weights <- function(
     )
   }
 
-  if (isTRUE(sparse)) {
+  # Report per target feature: sum the results of each feature's polygon parts
+  w_composite <- collapse_parts(w_composite, parts)
+  current_target_capacity <- collapse_parts(current_target_capacity, parts)
+  tgt_pop_vec <- collapse_parts(tgt_pop_vec, parts)
+  for (nm in names(tier_results)) {
+    tr_res <- tier_results[[nm]]
+    if (is.null(tr_res)) {
+      next
+    }
+    tier_results[[nm]]$weights <- collapse_parts(tr_res$weights, parts)
+    tier_results[[nm]]$flow <- collapse_parts(tr_res$flow, parts)
+    tier_results[[nm]]$allocated_to_targets <- collapse_parts(
+      tr_res$allocated_to_targets,
+      parts
+    )
+  }
+
+  if (isTRUE(options$sparse)) {
     w_out <- Matrix::Matrix(w_composite, sparse = TRUE)
   } else {
     w_out <- w_composite
   }
 
   diag_dt <- data.table::data.table(
-    target_id = tgt_ids,
+    target_id = parts$target_units,
     initial_capacity = tgt_pop_vec,
     residual_capacity = current_target_capacity,
     allocated_total = tgt_pop_vec - current_target_capacity
@@ -238,7 +187,7 @@ calc_iterative_weights <- function(
     list(
       weights = w_out,
       source_ids = src_ids,
-      target_ids = tgt_ids,
+      target_ids = parts$target_units,
       normalized = TRUE,
       tiers = tiers,
       tier_results = tier_results,
@@ -385,6 +334,8 @@ solve_transport_tier <- function(sub_dist, source_pop, target_capacity) {
 #' @param ... Additional arguments passed to print methods.
 #'
 #' @return The object `x`, invisibly.
+#' @keywords internal
+#' @noRd
 #' @export
 print.imumap_iterative_weights <- function(x, ...) {
   cat(
@@ -417,6 +368,8 @@ print.imumap_iterative_weights <- function(x, ...) {
 #' @param ... Additional arguments passed to summary methods.
 #'
 #' @return An object of class `summary_imumap_iterative_weights`.
+#' @keywords internal
+#' @noRd
 #' @export
 summary.imumap_iterative_weights <- function(object, ...) {
   tier_rows <- lapply(names(object$tier_results), function(nm) {
@@ -452,6 +405,8 @@ summary.imumap_iterative_weights <- function(object, ...) {
 #' @param ... Additional arguments passed to print methods.
 #'
 #' @return The object `x`, invisibly.
+#' @keywords internal
+#' @noRd
 #' @export
 # nolint next: object_length_linter. S3 method name is fixed by the class.
 print.summary_imumap_iterative_weights <- function(x, ...) {

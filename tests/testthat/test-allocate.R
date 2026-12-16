@@ -1,21 +1,18 @@
 test_that("allocate calculates target counts and coverage rates accurately", {
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 10)),
-    crs = 3857
+  # Each source sits at its own target's centroid, 10 units apart
+  gd <- make_inputs(
+    points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 10)),
+    squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10)),
+    src_count = 100,
+    tgt_pop = 200
   )
-  src <- sf::st_sf(id = c("s1", "s2"), geometry = pts_src)
 
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 10)),
-    crs = 3857
+  # Identity weights: the cutoff leaves each source only its own target
+  w <- calc_allocation_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(kernel_options = kernel_options("uniform"), max_distance = 1)
   )
-  tgt <- sf::st_sf(id = c("c1", "c2"), geometry = pts_tgt)
-
-  # Identity distance/weights
-  dmat <- calc_distance_matrix(src, tgt, max_distance = 1)
-  w <- calc_allocation_weights(dmat, kernel_options = kernel_options("uniform"))
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
@@ -32,18 +29,16 @@ test_that("allocate calculates target counts and coverage rates accurately", {
 })
 
 test_that("allocate handles posterior draws correctly", {
-  pts_src <- sf::st_sfc(sf::st_point(c(0, 0)), crs = 3857)
-  src <- sf::st_sf(id = "s1", geometry = pts_src)
-
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(0, 1)),
-    crs = 3857
+  # One source on the shared edge of two equal-population targets
+  gd <- make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    squares_sf(c("c1", "c2"), cx = c(-1, 1), cy = c(0, 0))
   )
-  tgt <- sf::st_sf(id = c("c1", "c2"), geometry = pts_tgt)
-
-  dmat <- calc_distance_matrix(src, tgt)
-  w <- calc_allocation_weights(dmat, kernel_options = kernel_options("uniform"))
+  w <- calc_allocation_weights(
+    gd$geography,
+    gd$demography,
+    imumap_options(kernel_options = kernel_options("uniform"))
+  )
 
   draws_df <- data.frame(
     id = c("s1", "s1", "s1"),

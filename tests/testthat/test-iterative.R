@@ -1,39 +1,28 @@
 test_that("calc_iterative_weights decrements residual capacity across tiers", {
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 0)),
-    crs = 3857
-  )
-  src <- sf::st_sf(
-    id = c("pub_1", "priv_1"),
-    school_type = c("Public", "Private"),
-    district = c("d1", "none"),
-    geometry = pts_src
-  )
-
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(0, 1)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(
-    id = c("c1", "c2"),
-    district = c("d1", "d2"),
-    geometry = pts_tgt
+  # Both schools sit on the shared edge of c1 and c2, equidistant from both
+  gd <- make_inputs(
+    points_sf(
+      c("pub_1", "priv_1"),
+      x = c(0, 0),
+      y = c(0, 0),
+      school_type = c("Public", "Private"),
+      district = c("d1", "none")
+    ),
+    squares_sf(
+      c("c1", "c2"),
+      cx = c(-1, 1),
+      cy = c(0, 0),
+      district = c("d1", "d2")
+    ),
+    src_count = c(80, 60),
+    tgt_pop = c(100, 100)
   )
 
-  # Distance matrix: equidistant to both targets
-  dmat <- calc_distance_matrix(src, tgt)
-
-  src_pop <- data.frame(id = c("pub_1", "priv_1"), population = c(80, 60))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
-
-  # Tier 1: Public school restricted to district d1 (only c1)
+  # Public school restricted to its own district (only c1)
   r_pub <- eligibility_rule(
     source_filter = list(school_type = "Public"),
     match_cols = "district"
   )
-  dmat_elig <- calc_distance_matrix(src, tgt, eligibility = r_pub)
 
   t1 <- allocation_tier(
     "public",
@@ -47,11 +36,9 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
   )
 
   res <- calc_iterative_weights(
-    dist_matrix = dmat_elig,
-    source_pop = src_pop,
-    target_pop = tgt_pop,
-    tiers = list(t1, t2),
-    source_data = src
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2), eligibility = r_pub)
   )
 
   expect_s3_class(res, "imumap_iterative_weights")
@@ -80,30 +67,17 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
 test_that("calc_iterative_weights supports optimal transport solver", {
   skip_if_not_installed("transport")
 
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(10, 0)),
-    crs = 3857
+  gd <- make_inputs(
+    points_sf(
+      c("s1", "s2"),
+      x = c(0, 10),
+      y = c(0, 0),
+      type = c("pub", "priv")
+    ),
+    squares_sf(c("c1", "c2"), cx = c(0, 10), cy = c(0, 0)),
+    src_count = c(50, 40),
+    tgt_pop = c(100, 100)
   )
-  src <- sf::st_sf(
-    id = c("s1", "s2"),
-    type = c("pub", "priv"),
-    geometry = pts_src
-  )
-
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(10, 1)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(
-    id = c("c1", "c2"),
-    geometry = pts_tgt
-  )
-
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = c("s1", "s2"), population = c(50, 40))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(100, 100))
 
   t1 <- allocation_tier(
     "pub",
@@ -117,11 +91,9 @@ test_that("calc_iterative_weights supports optimal transport solver", {
   )
 
   res <- calc_iterative_weights(
-    dist_matrix = dmat,
-    source_pop = src_pop,
-    target_pop = tgt_pop,
-    tiers = list(t1, t2),
-    source_data = src
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2))
   )
 
   expect_s3_class(res, "imumap_iterative_weights")
@@ -133,32 +105,20 @@ test_that("calc_iterative_weights supports optimal transport solver", {
 })
 
 test_that("calc_iterative_weights works with downstream allocate()", {
-  pts_src <- sf::st_sfc(
-    sf::st_point(c(0, 0)),
-    sf::st_point(c(0, 0)),
-    crs = 3857
+  gd <- make_inputs(
+    points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 0), type = c("a", "b")),
+    squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0.5, 3)),
+    src_count = c(100, 100),
+    tgt_pop = c(200, 200)
   )
-  src <- sf::st_sf(id = c("s1", "s2"), type = c("a", "b"), geometry = pts_src)
-  pts_tgt <- sf::st_sfc(
-    sf::st_point(c(0, 1)),
-    sf::st_point(c(0, 2)),
-    crs = 3857
-  )
-  tgt <- sf::st_sf(id = c("c1", "c2"), geometry = pts_tgt)
-
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = c("s1", "s2"), population = c(100, 100))
-  tgt_pop <- data.frame(id = c("c1", "c2"), population = c(200, 200))
 
   t1 <- allocation_tier("t1", source_filter = list(type = "a"))
   t2 <- allocation_tier("t2", source_filter = list(type = "b"))
 
   w <- calc_iterative_weights(
-    dmat,
-    src_pop,
-    tgt_pop,
-    list(t1, t2),
-    source_data = src
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1, t2))
   )
 
   cov_data <- data.frame(
@@ -175,20 +135,18 @@ test_that("calc_iterative_weights works with downstream allocate()", {
 })
 
 test_that("print and summary methods for iterative weights produce formatted output", {
-  pts <- sf::st_sfc(sf::st_point(c(0, 0)), crs = 3857)
-  src <- sf::st_sf(id = "s1", type = "a", geometry = pts)
-  tgt <- sf::st_sf(id = "c1", geometry = pts)
-  dmat <- calc_distance_matrix(src, tgt)
-  src_pop <- data.frame(id = "s1", population = 50)
-  tgt_pop <- data.frame(id = "c1", population = 100)
+  gd <- make_inputs(
+    points_sf("s1", x = 0, y = 0, type = "a"),
+    squares_sf("c1", cx = 0, cy = 0),
+    src_count = 50,
+    tgt_pop = 100
+  )
 
   t1 <- allocation_tier("tier_one", source_filter = list(type = "a"))
   w <- calc_iterative_weights(
-    dmat,
-    src_pop,
-    tgt_pop,
-    list(t1),
-    source_data = src
+    gd$geography,
+    gd$demography,
+    imumap_options(tiers = list(t1))
   )
 
   out_print <- capture.output(print(w))
@@ -200,4 +158,28 @@ test_that("print and summary methods for iterative weights produce formatted out
   out_sum <- capture.output(print(sum_obj))
   expect_true(any(grepl("imuMAP Multi-Tier Allocation Summary", out_sum)))
   expect_true(any(grepl("tier_one", out_sum)))
+})
+
+test_that("calc_iterative_weights reports per feature for multi-part targets", {
+  gd <- suppressWarnings(make_inputs(
+    points_sf("s1", x = 0, y = 0),
+    multipart_targets(),
+    src_count = 10,
+    tgt_pop = c(100, 300)
+  ))
+  opts <- imumap_options(
+    tiers = list(allocation_tier(
+      "all",
+      kernel_options = kernel_options("uniform")
+    ))
+  )
+  res <- calc_iterative_weights(gd$geography, gd$demography, opts)
+
+  expect_equal(res$target_ids, c("c1", "c2"))
+  expect_equal(dim(res$weights), c(1, 2))
+  expect_equal(as.numeric(Matrix::rowSums(res$weights)), 1)
+  expect_equal(res$diagnostics$target_id, c("c1", "c2"))
+  expect_equal(res$diagnostics$initial_capacity, c(100, 300))
+  expect_equal(names(res$residual_capacity), c("c1", "c2"))
+  expect_equal(dim(res$tier_results$all$flow), c(1, 2))
 })
