@@ -11,8 +11,10 @@ EPSG
 Geocoded
 Geospatial
 S3
+UDS
 USImmunityProfiles
 USPS
+Unvaccinated
 WGS
 ZCTA
 ZCTA's
@@ -36,4 +38,5 @@ roxygen
 stanfit
 subcommands
 symlink
+unvaccinated
 ️
