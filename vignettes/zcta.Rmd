@@ -198,7 +198,7 @@ ggplot() +
   scale_cov
 ```
 
-A few edge areas of the counties (white, inside the black outlines) belong to ZCTAs centered in neighboring counties, so they fall in no ZCTA. A few selected ZCTAs reach past the county boundaries.
+A few edge areas of the counties (white, inside the black outlines) belong to ZCTAs that we excluded because most of their land lies in a neighboring county. A few selected ZCTAs reach past the county boundaries for the same reason.
 
 ---
 
