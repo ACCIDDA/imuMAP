@@ -79,22 +79,23 @@ NULL
 
 #' @title Simulated ZIP Code Tabulation Area Boundaries
 #'
-#' @description Polygon geometries for 23 ZIP Code Tabulation Areas (ZCTAs)
+#' @description Polygon geometries for 28 ZIP Code Tabulation Areas (ZCTAs)
 #'   across the three simulated counties (Scruggs, Simone, Watson). ZCTAs are
 #'   the Census Bureau's area approximations of USPS ZIP codes, built from census
 #'   blocks. We use them as an alternative, coarser set of target spatial units
 #'   to the Census Block Groups in [geo_cbgs_sim].
 #'
-#'   ZCTAs do not nest within counties. We assign each ZCTA to the county that
-#'   holds the largest share of its land area and keep the ZCTAs assigned to the
-#'   three counties. Some ZCTAs therefore extend past the county boundaries, and
-#'   a few edge areas of the counties fall in no ZCTA.
+#'   ZCTAs do not nest within counties. We keep every ZCTA with any land in the
+#'   three counties, so the ZCTAs cover the counties completely, and assign each
+#'   to whichever of the three counties holds the largest share of its land
+#'   area. Several ZCTAs therefore extend past the county boundaries, some of
+#'   them mostly outside.
 #'
-#' @format An `sf` data frame with 23 features and 4 fields:
+#' @format An `sf` data frame with 28 features and 4 fields:
 #' \describe{
 #'   \item{id}{5-digit ZCTA code.}
-#'   \item{county}{simulated name of the county holding most of the ZCTA's land
-#'     ('Scruggs', 'Simone', or 'Watson').}
+#'   \item{county}{simulated name of the study county holding the most of the
+#'     ZCTA's land ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{ALAND}{land area in square meters.}
 #'   \item{AWATER}{water area in square meters.}
 #'   \item{geometry}{`sfc_MULTIPOLYGON` geometry in NAD83 / North Carolina
@@ -120,7 +121,7 @@ NULL
 #'   can work with mixed-age populations. Counts cover each whole ZCTA, including
 #'   any part outside the three counties.
 #'
-#' @format A `data.table` with 92 rows (23 ZCTAs by 4 age bands) and 5 fields:
+#' @format A `data.table` with 112 rows (28 ZCTAs by 4 age bands) and 5 fields:
 #' \describe{
 #'   \item{id}{5-digit ZCTA code, matching `geo_zctas_sim$id`.}
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}

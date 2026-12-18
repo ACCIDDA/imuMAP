@@ -35,13 +35,17 @@ The workflow to project coverage at this spatial scale is the same as that for C
 
 ### Source data
 
-The source data consist of 24 simulated school locations (`geo_schools_sim`) and modeled kindergarten coverage (`schools_sim`) from the `imuGAP` example fit. We load `imuMAP` and `data.table`, and check that the installed `imuGAP` provides the example fit:
+As in `vignette("imuMAP", package = "imuMAP")`, we load in the source data from `imuMAP` and the `imuGAP` example predicted coverage.
+
+<details>
+<summary>Show source data code</summary>
 
 ```{r zcta_setup}
 library(imuMAP)
 library(data.table)
 
-# imuGAP example data used below; sections needing a missing one are skipped
+data(geo_schools_sim, package = "imuMAP")
+
 imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
   data(package = "imuGAP")$results[, "Item"]
 } else {
@@ -50,21 +54,6 @@ imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
 has_observations <- "observations_sim" %in% imugap_data
 has_predictions <- has_observations && "fit_sim" %in% imugap_data
 ```
-
-```{r zcta_predictions_missing, echo = FALSE, results = "asis", eval = !has_predictions}
-cat(
-  "> **Note:** the installed `imuGAP` does not provide `fit_sim`,",
-  "so this vignette skips the sections that use modeled coverage.\n"
-)
-```
-
-We then load the simulated school locations from `imuMAP`:
-
-```{r zcta_load_sources}
-data(geo_schools_sim, package = "imuMAP")
-```
-
-We predict coverage at every location from the `imuGAP` example fit and keep the median first-dose coverage for kindergartners at each school and county:
 
 ```{r zcta_predict, eval = has_predictions, warning = FALSE}
 data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")
@@ -91,11 +80,20 @@ county_sim <- pred_sum[
 ]
 ```
 
+</details>
+
+```{r zcta_predictions_missing, echo = FALSE, results = "asis", eval = !has_predictions}
+cat(
+  "> **Note:** the installed `imuGAP` does not provide `fit_sim`,",
+  "so this vignette skips the sections that use modeled coverage.\n"
+)
+```
+
 ### Target data
 
-The target data sets comprise 23 ZCTA polygon geometries (`geo_zctas_sim`) and child population counts by ZCTA and age band (`populations_zctas_sim`), for the same three western North Carolina counties as the CBG data. We relabeled the counties with the simulated `imuGAP` county names.
+The target data sets comprise 28 ZCTA polygon geometries (`geo_zctas_sim`) and child population counts by age band (`populations_zctas_sim`) for three western North Carolina counties with the counties relabeled using the simulated `imuGAP` county names.
 
-Because ZCTAs cross county (and sometimes state) lines, we chose them with the Census Bureau's 2020 ZCTA-to-county relationship file, which reports the land area each ZCTA shares with each county. We assigned each ZCTA to the county holding the largest share of its land, and kept the ZCTAs assigned to the three counties. The script `data-raw/zctas_data.R` in the package source shows the full construction; the core steps are as follows:
+Because ZCTAs cross county (and sometimes state) lines, we determined this set of ZCTAs using the Census Bureau's 2020 ZCTA-to-county relationship file which reports the land area each ZCTA shares with each county. We kept every ZCTA with any land in our three counties of interest, so the ZCTAs cover the counties completely, and assigned each ZCTA to whichever of the three counties holds the largest share of its land. The script `data-raw/zctas_data.R` in the package source shows the full construction; the core steps are as follows:
 
 ```{r zcta_get_data, eval = FALSE}
 library(tidycensus)
@@ -107,14 +105,18 @@ rel <- fread(
   colClasses = "character"
 )
 
-# Keep each ZCTA's largest county, then the three study counties
-# (Haywood, Jackson, and Transylvania)
+# Keep ZCTAs with land in the three study counties (Haywood, Jackson, and
+# Transylvania), then assign each to the study county with the most of its land
 rel[, AREALAND_PART := as.numeric(AREALAND_PART)]
-zcta_county <- rel[GEOID_ZCTA5_20 != ""][
+zcta_county <- rel[
+  GEOID_ZCTA5_20 != "" &
+    GEOID_COUNTY_20 %in% c("37087", "37099", "37175") &
+    AREALAND_PART > 0
+][
   order(-AREALAND_PART),
   .SD[1L],
   by = .(id = GEOID_ZCTA5_20)
-][GEOID_COUNTY_20 %in% c("37087", "37099", "37175")]
+]
 
 # Child population by age band; the Census API cannot filter ZCTAs by state,
 # so we request the selected ZCTAs by code
@@ -191,28 +193,24 @@ ggplot() +
     color = "white", linewidth = 0.2, alpha = 0.90
   ) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
-  geom_sf(
-    data = schools_geom, aes(fill = coverage),
-    shape = 21, size = 4, color = "black", stroke = 0.8
-  ) +
+  # geom_sf(
+  #   data = schools_geom, aes(fill = coverage),
+  #   shape = 21, size = 4, color = "black", stroke = 0.8
+  # ) +
   scale_cov
 ```
 
-A few edge areas of the counties (white, inside the black outlines) belong to ZCTAs that we excluded because most of their land lies in a neighboring county. A few selected ZCTAs reach past the county boundaries for the same reason.
+Because we kept every ZCTA that has any share of land lying within the three counties, several ZCTAs reach past the county boundaries (black outlines).
 
 ---
 
 ## 2. Input Canonicalization
 
-`canonicalize_geography()` checks the schools and ZCTAs and moves the schools into the ZCTAs' coordinate system (NAD83 / North Carolina State Plane, in metres). Two ZCTAs, '28721' and '28772', consist of more than one polygon, so `canonicalize_geography()` warns that later steps split each one into its polygons and divide its population between them by area:
+We canonicalize the inputs using `canonicalize_geography()` and `canonicalize_demography()`. Note that three ZCTAs, '28721', '28742', and '28772', consist of more than one polygon, so `canonicalize_geography()` warns that later steps split each one into its polygons and divide its population between them by area:
 
-```{r zcta_canonicalize, warning = TRUE}
+```{r zcta_canonicalize, warning = TRUE, eval = has_predictions}
 geo <- canonicalize_geography(source = geo_schools_sim, target = geo_zctas_sim)
-```
 
-The demographic tables pair each school's modeled kindergarten coverage with its kindergarten enrollment, and each ZCTA with its population in the age band that contains kindergartners (ages 5 to 9):
-
-```{r zcta_canonicalize_demography, eval = has_predictions}
 # Kindergarten enrollment per school, from the latest observed cohort
 school_enrollment <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5,
@@ -239,7 +237,7 @@ demo
 
 ## 3. Institutional Eligibility
 
-We use the same rules as in `vignette("imuMAP", package = "imuMAP")`. Public schools draw only from ZCTAs assigned to their own county and private and charter schools draw from ZCTAs within 40 km.
+We use the exact same eligibility rules as for the CBG projections (`vignette("imuMAP", package = "imuMAP")`). Public schools draw only from ZCTAs assigned to their own county and private and charter schools draw from ZCTAs within 40 km.
 
 ```{r eligibility_rules}
 rule_pub <- eligibility_rule(
@@ -254,31 +252,24 @@ rule_priv <- eligibility_rule(
 
 ---
 
-## 4. Distance Decay and Allocation Rules
+## 4. Coverage Projection
 
-A power kernel ($w_{ij} \propto d_{ij}^{-2}$) weights each school's pull on each ZCTA by distance:
+We project the modeled school coverage onto the ZCTAs, using the same distance decay and allocation options as for the CBG projections.
 
-```{r zcta_options}
+```{r zcta_reproject, eval = has_predictions}
 alloc_options <- imumap_options(
   kernel_options = kernel_options(kernel = "power", params = list(power = 2.0)),
   eligibility = eligibility_rules(rule_pub, rule_priv)
 )
-```
 
----
-
-## 5. Distributing Coverage from Schools to ZCTAs
-
-We project the modeled school coverage onto the ZCTAs:
-
-```{r zcta_reproject, eval = has_predictions}
 zcta_modeled <- reproject(geography = geo, demography = demo, options = alloc_options)
 
 head(zcta_modeled)
 ```
+
 ---
 
-## 6. Mapping Projected Coverage
+## 5. Mapping Projected Coverage
 
 ### Coverage by ZCTA
 
@@ -360,7 +351,10 @@ We can also compare the empirical distribution of coverage across ZCTAs with the
 summary(schools_k$coverage)
 summary(zcta_modeled$coverage)
 ```
+
 ---
+
+## 6. Comparing Census Block Groups (CBGs) and ZCTAs projections
 
 ## Summary
 

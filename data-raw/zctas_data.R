@@ -35,17 +35,21 @@ rel <- fread(
 rel <- rel[GEOID_ZCTA5_20 != ""]
 rel[, AREALAND_PART := as.numeric(AREALAND_PART)]
 
-# The 2020 ZCTA-to-county relationship file gives the land area each ZCTA shares 
-# with each county; we keep the ZCTAs whose largest land share falls in one of 
-# the three counties and assign each to that county.
+# The 2020 ZCTA-to-county relationship file gives the land area each ZCTA shares
+# with each county. We keep every ZCTA with any land in the three counties, so
+# the ZCTAs cover the counties completely, and assign each to the one of the
+# three counties holding the largest share of its land (ignoring counties
+# outside the three).
 zcta_county <- rel[
+  GEOID_COUNTY_20 %in% paste0(state_fips, names(county_names)) &
+    AREALAND_PART > 0
+][
   order(-AREALAND_PART),
   .SD[1L],
   by = .(id = GEOID_ZCTA5_20)
-][
-  GEOID_COUNTY_20 %in% paste0(state_fips, names(county_names)),
+][,
   .(id, county = unname(county_names[substr(GEOID_COUNTY_20, 3L, 5L)]))
-] # this is a data frame of ZCTA ids which fall within our three counties of 
+]
 
 # ACS table B01001 (sex by age): male and female counts for each age band that
 # covers children through high school, so examples can mix age groups.
@@ -69,8 +73,7 @@ acs <- get_acs(
 
 # Spatial layer: one polygon per ZCTA, as an `sf` object. ZCTA boundaries
 # change only with each decennial census, so the 2020 generalized
-# (cartographic boundary) file matches the 2024 estimates; the Census Bureau
-# does not publish one for later years.
+# (cartographic boundary) file matches the 2024 estimates.
 # Store the layer in a projected CRS in metres 
 # (NAD83 / North Carolina State Plane), so distances and geometry checks are 
 # planar without a transform.
