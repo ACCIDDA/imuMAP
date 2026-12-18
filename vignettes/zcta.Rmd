@@ -182,7 +182,6 @@ scale_cov <- scale_fill_gradientn(
   limits = c(lo, hi), trans = "logit", oob = squish_all,
   breaks = cov_breaks,
   labels = scales::label_percent(accuracy = 0.1),
-  na.value = "grey85",
   name = "Coverage",
   guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
@@ -201,6 +200,34 @@ ggplot() +
 ```
 
 Because we kept every ZCTA that has any share of land lying within the three counties, several ZCTAs reach past the county boundaries (black outlines).
+
+The following map compares the spatial reach of the two target geographies. The CBGs nest within the counties and stop at their boundaries, while the ZCTAs are larger and several extend well past them:
+
+```{r zcta_map_reach, eval = has_predictions, fig.cap = "Boundaries of the CBGs (orange, dashed) and ZCTAs (blue, solid), with county boundaries in black."}
+ggplot() +
+  geom_sf(
+    data = geo_cbgs_sim, aes(colour = "CBG", linetype = "CBG"),
+    fill = NA, linewidth = 0.3, key_glyph = "path"
+  ) +
+  geom_sf(
+    data = geo_zctas_sim, aes(colour = "ZCTA", linetype = "ZCTA"),
+    fill = NA, linewidth = 0.6, key_glyph = "path"
+  ) +
+  geom_sf(
+    data = counties_sf, aes(colour = "County", linetype = "County"),
+    fill = NA, linewidth = 0.8, key_glyph = "path"
+  ) +
+  scale_colour_manual(
+    name = "Boundary",
+    values = c(CBG = "#e08214", ZCTA = "#2166ac", County = "black"),
+    breaks = c("County", "ZCTA", "CBG")
+  ) +
+  scale_linetype_manual(
+    name = "Boundary",
+    values = c(CBG = "solid", ZCTA = "dashed", County = "solid"),
+    breaks = c("County", "ZCTA", "CBG")
+  )
+```
 
 ---
 
@@ -287,7 +314,6 @@ scale_cov <- scale_fill_gradientn(
   limits = c(lo, hi), trans = "logit", oob = squish_all,
   breaks = cov_breaks,
   labels = scales::label_percent(accuracy = 0.1),
-  na.value = "grey85",
   name = "Coverage",
   guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
@@ -315,7 +341,6 @@ scale_unvax <- scale_fill_gradientn(
   limits = c(0, NA),
   trans = "sqrt", # counts are skewed, so spread out the low end
   labels = scales::label_number(accuracy = 1),
-  na.value = "grey85",
   name = "Unvaccinated\nchildren",
   guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
@@ -355,6 +380,79 @@ summary(zcta_modeled$coverage)
 ---
 
 ## 6. Comparing Census Block Groups (CBGs) and ZCTAs projections
+
+We project the same school coverage onto the CBGs from `vignette("imuMAP", package = "imuMAP")`, using the same eligibility rules and allocation options, and map both results on one color scale:
+
+```{r zcta_cbg_compare, eval = has_predictions, fig.height = 9, fig.cap = "Projected kindergarten coverage by Census Block Group (top) and ZCTA (bottom), with school coverage in the circles."}
+data(populations_cbgs_sim, package = "imuMAP")
+
+geo_cbg <- canonicalize_geography(source = geo_schools_sim, target = geo_cbgs_sim)
+cbgs_k <- populations_cbgs_sim[
+  age_min <= 5 & age_max > 5,
+  .(id, count = population, age_min, age_max)
+]
+demo_cbg <- canonicalize_demography(
+  source = schools_k,
+  target = cbgs_k,
+  geography = geo_cbg
+)
+cbg_modeled <- reproject(
+  geography = geo_cbg,
+  demography = demo_cbg,
+  options = alloc_options
+)
+
+as_layer <- function(polygons, coverage, label) {
+  layer <- merge(polygons[, "id"], coverage[, .(id, coverage)], by = "id")
+  layer$target <- label
+  layer
+}
+compare_map <- rbind(
+  as_layer(geo_cbgs_sim, cbg_modeled, "Census Block Groups"),
+  as_layer(geo_zctas_sim, zcta_modeled, "ZCTAs")
+)
+
+# Rescale to include both projections and the schools, mirrored around 95%
+lo <- min(c(compare_map$coverage, schools_geom$coverage), na.rm = TRUE)
+hi <- plogis(2 * qlogis(mid) - qlogis(lo))
+scale_compare <- scale_fill_gradientn(
+  colours = rev(piyg),
+  limits = c(lo, hi), trans = "logit", oob = squish_all,
+  breaks = cov_breaks,
+  labels = scales::label_percent(accuracy = 0.1),
+  name = "Coverage",
+  guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
+)
+
+ggplot() +
+  # Default grey borders for the CBGs, white for the ZCTAs
+  geom_sf(
+    data = compare_map[compare_map$target == "Census Block Groups", ],
+    aes(fill = coverage), alpha = 0.90
+  ) +
+  geom_sf(
+    data = compare_map[compare_map$target == "ZCTAs", ],
+    aes(fill = coverage), color = "white", linewidth = 0.2, alpha = 0.90
+  ) +
+  geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
+  geom_sf(
+    data = schools_geom, aes(fill = coverage),
+    shape = 21, size = 4, color = "black", stroke = 0.8
+  ) +
+  facet_wrap(~target, ncol = 1) +
+  scale_compare
+```
+
+The following summary compares the spread of projected coverage at the two scales:
+
+```{r zcta_cbg_summary, eval = has_predictions}
+rbind(
+  cbg = summary(cbg_modeled$coverage),
+  zcta = summary(zcta_modeled$coverage)
+)
+```
+
+---
 
 ## Summary
 

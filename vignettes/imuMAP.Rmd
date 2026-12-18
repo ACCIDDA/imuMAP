@@ -123,7 +123,7 @@ target_sim <- imuGAP::create_target(
 predict_sim <- predict(fit_sim, target = target_sim, posterior_size = 100)
 ```
 
-From these predictions, we extract the median coverage estimates for kindergartners at each school and county:
+From these predictions, we extract the median first-dose coverage estimates for kindergartners at each school and county:
 
 ```{r load_predictions, eval = has_predictions}
 pred_sum <- summary(predict_sim)
@@ -174,7 +174,6 @@ head(populations_cbgs_sim)
 
 ### Data visualization
 The simulated school and county coverage data (i.e., the source data) can be visualized as given below:
-[CREATE INSET PLOT OF DATA SUMMARY FOR ONE SCHOOL]
 
 ```{r mapping_data, eval = has_predictions}
 library(ggplot2)
@@ -245,7 +244,8 @@ geo
 The demographic tables pair each school's modeled kindergarten coverage with its kindergarten enrollment, and each CBG with its population in the age band that contains kindergartners (ages 5 to 9):
 
 ```{r canonicalize_demography, eval = has_predictions}
-# Kindergarten enrollment per school, from the latest observed cohort
+# Kindergarten enrollment per school, from the latest observed cohort - we use
+# simulated observed data to get the enrollment size
 school_enrollment <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5,
   .(id = loc_id, count = sample_n)
@@ -314,69 +314,21 @@ alloc_options
 
 ## 5. Distributing Coverage from Schools to Census Block Groups
 
-With the inputs and allocation rules in place, we project coverage estimates from `imuGAP` onto the target geography.
-
-### Scenario A: Observed School Coverage (Counts)
-
-We first project coverage estimates using kindergarten reported observations from `imuGAP::observations_sim` (cohort 28) as an example scenario of spatial projections performed with known data:
-
-```{r allocate_counts, eval = has_predictions}
-# Filter observations for the latest kindergarten cohort (age 5, dose 2)
-obs_latest <- imuGAP::observations_sim[
-  cohort == 28 & dose == 2 & age_min == 5
-]
-
-school_obs <- obs_latest[
-  loc_id %in% geo_schools_sim$id,
-  .(id = loc_id, count = sample_n, coverage = positive / sample_n, age_min = 5L, age_max = 10L)
-]
-
-head(school_obs, n = 3)
-
-# Project observed coverage onto Census Block Groups
-cbg_counts <- reproject(
-  geography  = geo,
-  demography = list(source = school_obs, target = cbgs_k),
-  options    = alloc_options
-)
-
-head(cbg_counts)
-```
-
-### Scenario B: Bayesian Latent Coverage Predictions (`predict_sim`)
-
-Next, we project coverage using the modeled latent immune coverage estimates in `predict_sim`. We extract the model's posterior mean coverage for kindergarteners at each school:
+With the inputs and allocation rules in place, we project coverage estimates from `imuGAP` onto the target CBGs.
 
 ```{r allocate_model_summary, eval = has_predictions}
-pred_sum <- summary(predict_sim)
-
-school_modeled <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 2,
-  .(id = loc_id, coverage = q50) # mean
-]
-
-# Add enrollment counts from the observations
-school_modeled <- merge(
-  school_modeled,
-  school_obs[, .(id, count, age_min, age_max)],
-  by = "id"
-)
-
-head(school_modeled, n = 3)
 
 # Re-project modeled coverage onto Census Block Groups
 cbg_modeled <- reproject(
   geography  = geo,
-  demography = list(source = school_modeled, target = cbgs_k),
+  demography = demo,
   options    = alloc_options
 )
 
 head(cbg_modeled)
 ```
 
-### Comparing scenarios A and B?
-
-### Scenario C: Propagating Full Posterior Uncertainty
+### Scenario B: Propagating Full Posterior Uncertainty
 
 [TODO: propagate posterior draws through `reproject()`; its contract does not cover draws yet.]
 
@@ -451,7 +403,6 @@ scale_unvax <- scale_fill_gradientn(
   limits = c(0, NA),
   trans = "sqrt", # counts are skewed, so spread out the low end
   labels = scales::label_number(accuracy = 1),
-  na.value = "grey85", # CBGs no school allocates to
   name = "Unvaccinated\nchildren",
   guide = guide_colourbar(barheight = unit(7, "cm"), nbin = 500)
 )
@@ -470,7 +421,7 @@ scale_school_cov <- scale_colour_gradientn(
 )
 
 ggplot() +
-  geom_sf(data = cbg_map, aes(fill = unvaccinated), color = "white", linewidth = 0.1) +
+  geom_sf(data = cbg_map, aes(fill = unvaccinated)) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
   geom_sf(data = schools_geom, shape = 16, size = 4.6, color = "black") +
   geom_sf(data = schools_geom, aes(color = coverage), shape = 16, size = 3.4) +
@@ -486,7 +437,7 @@ We can also compare the empirical distribution of coverage across Census Block G
 
 ```{r distribution_comparison, eval = has_predictions}
 # Summary statistics
-summary(school_modeled$coverage)
+summary(schools_k$coverage)
 summary(cbg_modeled$coverage)
 ```
 
