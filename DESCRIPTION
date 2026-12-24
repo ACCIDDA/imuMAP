@@ -31,7 +31,7 @@ Suggests:
     covr,
     devtools,
     ggplot2,
-    imuGAP,
+    imuGAP (>= 0.3.0),
     knitr,
     lintr,
     pkgdown,
@@ -47,7 +47,7 @@ VignetteBuilder:
     knitr
 Config/testthat/edition: 3
 Remotes: 
-    ACCIDDA/imuGAP
+    url::https://github.com/ACCIDDA/imuGAP/releases/download/v0.3.0-rc1/imuGAP_0.3.0.tar.gz
 URL: https://accidda.github.io/imuMAP/, https://github.com/ACCIDDA/imuMAP
 BugReports: https://github.com/ACCIDDA/imuMAP/issues
 Config/roxyglobals/filename: globals.R

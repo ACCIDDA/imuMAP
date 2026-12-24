@@ -72,26 +72,11 @@ The source datasets should include the surveillance data along and the point loc
 
 As an example, we consider simulated latent immune coverage estimates from `imuGAP`, which are estimated across age-groups on a yearly scale. We specifically use coverage estimates for kindergartners and consider a data set of 24 school point locations (`geo_schools_sim`) categorized by institutional type (`Public`, `Private`, `Charter`) and home county (`Scruggs`, `Simone`, `Watson`).
 
-We begin by loading `imuMAP`. The coverage estimates come from the example model fit in `imuGAP`; we check that your installed `imuGAP` provides it, and skip the sections that need it otherwise:
+We begin by loading `imuMAP` and `imuGAP`. The coverage estimates come from the example model fit in `imuGAP`, so to run the vignette step by step you need `imuGAP` installed as well:
 
 ```{r setup}
 library(imuMAP)
-
-# imuGAP example data used below; sections needing a missing one are skipped
-imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
-  data(package = "imuGAP")$results[, "Item"]
-} else {
-  character()
-}
-has_observations <- "observations_sim" %in% imugap_data
-has_predictions <- has_observations && "fit_sim" %in% imugap_data
-```
-
-```{r imugap_predictions_missing, echo = FALSE, results = "asis", eval = !has_predictions}
-cat(
-  "> **Note:** the installed `imuGAP` does not provide `fit_sim`,",
-  "so this vignette skips the sections that use modeled coverage.\n"
-)
+library(imuGAP)
 ```
 
 We then load the simulated school locations from `imuMAP`:
@@ -102,7 +87,7 @@ data(geo_schools_sim)
 
 `imuGAP` ships an example model fit, `fit_sim`, rather than its predictions, because predicting from a fit takes under a second. We predict coverage "now" at every location for the age band the Census population data use, ages 5 to 9, and both doses, at the latest time the fit covers every age in the band. `imuGAP` predicts coverage for an age range by mixing its single ages, weighted equally by default. `predict()` uses the last 100 posterior draws and warns that it does not check whether so few draws are adequate; we silence that warning here.
 
-```{r predict_sim, eval = has_predictions, warning = FALSE}
+```{r predict_sim, warning = FALSE}
 data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")
 locs <- imuGAP::canonicalize_locations(locations_sim)
 
@@ -129,7 +114,7 @@ predict_sim <- predict(fit_sim, target = target_sim, posterior_size = 100)
 
 From these predictions, we extract the median first-dose coverage estimates for children aged 5 to 9 at each school and county:
 
-```{r load_predictions, eval = has_predictions}
+```{r load_predictions}
 pred_sum <- summary(predict_sim)
 
 # extract median school coverage
@@ -179,7 +164,7 @@ head(populations_cbgs_sim)
 ### Data visualization
 The simulated school and county coverage data (i.e., the source data) can be visualized as given below:
 
-```{r mapping_data, eval = has_predictions}
+```{r mapping_data}
 library(ggplot2)
 library(scales)
 
@@ -247,7 +232,7 @@ geo
 
 The demographic tables pair each school's modeled coverage for ages 5 to 9 with its enrollment, and each CBG with its population in the same age band. We only have kindergarten enrollment for the schools, so we use it as a measure of each school's relative size:
 
-```{r canonicalize_demography, eval = has_predictions}
+```{r canonicalize_demography}
 # Kindergarten enrollment per school, from the latest observed cohort - we use
 # simulated observed data to get the enrollment size
 school_enrollment <- imuGAP::observations_sim[
@@ -320,7 +305,7 @@ alloc_options
 
 With the inputs and allocation rules in place, we project coverage estimates from `imuGAP` onto the target CBGs.
 
-```{r allocate_model_summary, eval = has_predictions}
+```{r allocate_model_summary}
 
 # Re-project modeled coverage onto Census Block Groups
 cbg_modeled <- reproject(
@@ -342,7 +327,7 @@ head(cbg_modeled)
 
 We merge the re-projected coverage estimates back onto the target Census Block Group polygons so we can visualize the continuous spatial distribution of vaccine coverage:
 
-```{r map_projected_coverage, eval = has_predictions}
+```{r map_projected_coverage}
 # Join allocated coverage to planar CBG polygons
 cbg_map <- merge(geo_cbgs_sim, cbg_modeled, by = "id")
 
@@ -393,7 +378,7 @@ ggplot() +
 
 We also look at the distribution of unvaccinated children based on the projected CBG coverage.
 
-```{r map_unvaccinated, eval = has_predictions, fig.cap = "Projected number of unvaccinated kindergarten-age children by Census Block Group, with school locations overlaid."}
+```{r map_unvaccinated, fig.cap = "Projected number of unvaccinated kindergarten-age children by Census Block Group, with school locations overlaid."}
 # Counts of children per CBG from projected coverage and known population
 cbg_kids <- cbg_modeled[, .(id, population, coverage)]
 cbg_kids[, `:=`(
@@ -451,7 +436,7 @@ ggplot() +
 
 We can compare the empirical distribution of coverage across Census Block Groups with the distribution at the originating school facilities:
 
-```{r distribution_comparison, eval = has_predictions}
+```{r distribution_comparison}
 # Summary statistics
 summary(schools_k$coverage)
 summary(cbg_modeled$coverage)

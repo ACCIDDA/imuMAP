@@ -42,19 +42,12 @@ As in `vignette("imuMAP", package = "imuMAP")`, we load in the source data from 
 
 ```{r zcta_setup}
 library(imuMAP)
+library(imuGAP)
 
 data(geo_schools_sim, package = "imuMAP")
-
-imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
-  data(package = "imuGAP")$results[, "Item"]
-} else {
-  character()
-}
-has_observations <- "observations_sim" %in% imugap_data
-has_predictions <- has_observations && "fit_sim" %in% imugap_data
 ```
 
-```{r zcta_predict, eval = has_predictions, warning = FALSE}
+```{r zcta_predict, warning = FALSE}
 data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")
 locs <- imuGAP::canonicalize_locations(locations_sim)
 
@@ -85,13 +78,6 @@ county_sim <- pred_sum[
 ```
 
 </details>
-
-```{r zcta_predictions_missing, echo = FALSE, results = "asis", eval = !has_predictions}
-cat(
-  "> **Note:** the installed `imuGAP` does not provide `fit_sim`,",
-  "so this vignette skips the sections that use modeled coverage.\n"
-)
-```
 
 ### Target data
 
@@ -146,7 +132,7 @@ head(populations_zctas_sim)
 
 The following map shows the source data on the ZCTAs: each ZCTA takes the modeled coverage of its assigned county, and the circles show the modeled coverage at each school. The black lines mark the county boundaries:
 
-```{r zcta_map_selection, eval = has_predictions, fig.cap = "ZCTAs filled with the modeled coverage of their assigned county, with county boundaries in black and school coverage in the circles."}
+```{r zcta_map_selection, fig.cap = "ZCTAs filled with the modeled coverage of their assigned county, with county boundaries in black and school coverage in the circles."}
 library(ggplot2)
 
 theme_set(
@@ -209,7 +195,7 @@ Read the ZCTA results with this overhang in mind. Each ZCTA population counts ev
 
 The following map compares the spatial reach of the two target geographies. The CBGs nest within the counties and stop at their boundaries, while the ZCTAs are larger and several extend well past them:
 
-```{r zcta_map_reach, eval = has_predictions, fig.cap = "Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with county boundaries in black."}
+```{r zcta_map_reach, fig.cap = "Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with county boundaries in black."}
 ggplot() +
   geom_sf(
     data = geo_cbgs_sim, aes(colour = "CBG", linetype = "CBG"),
@@ -241,7 +227,7 @@ ggplot() +
 
 We canonicalize the inputs using `canonicalize_geography()` and `canonicalize_demography()`. Note that three ZCTAs, '28721', '28742', and '28772', consist of more than one polygon, so `canonicalize_geography()` warns that later steps split each one into its polygons and divide its population between them by area:
 
-```{r zcta_canonicalize, warning = TRUE, eval = has_predictions}
+```{r zcta_canonicalize, warning = TRUE}
 geo <- canonicalize_geography(source = geo_schools_sim, target = geo_zctas_sim)
 
 # Kindergarten enrollment per school, from the latest observed cohort
@@ -289,7 +275,7 @@ rule_priv <- eligibility_rule(
 
 We project the modeled school coverage onto the ZCTAs, using the same distance decay and allocation options as for the CBG projections.
 
-```{r zcta_reproject, eval = has_predictions}
+```{r zcta_reproject}
 alloc_options <- imumap_options(
   kernel_options = kernel_options(kernel = "power", params = list(power = 2.0)),
   eligibility = eligibility_rules(rule_pub, rule_priv)
@@ -308,7 +294,7 @@ head(zcta_modeled)
 
 The following map shows projected kindergarten coverage by ZCTA, with school coverage in the circles.
 
-```{r zcta_map_coverage, eval = has_predictions, fig.cap = "Projected kindergarten coverage by ZCTA, with school coverage in the circles."}
+```{r zcta_map_coverage, fig.cap = "Projected kindergarten coverage by ZCTA, with school coverage in the circles."}
 zcta_map <- merge(geo_zctas_sim, zcta_modeled, by = "id")
 
 # Rescale to include the projected ZCTA coverage, mirrored around 95% as above
@@ -338,7 +324,7 @@ ggplot() +
 
 The following map provides an alternative representation of the results, showing the projected number of unvaccinated kindergarten-age children in each ZCTA with school coverage depicted by the circles:
 
-```{r zcta_map_unvaccinated, eval = has_predictions, fig.cap = "Projected number of unvaccinated kindergarten-age children by ZCTA, with school coverage in the circles."}
+```{r zcta_map_unvaccinated, fig.cap = "Projected number of unvaccinated kindergarten-age children by ZCTA, with school coverage in the circles."}
 zcta_kids <- zcta_modeled[, .(id, unvaccinated = population * (1 - coverage))]
 zcta_map <- merge(geo_zctas_sim, zcta_kids, by = "id")
 
@@ -377,7 +363,7 @@ Both these maps reveal spatial variation in immunity across residential areas th
 
 We can also compare the empirical distribution of coverage across ZCTAs with the distribution at the originating school facilities:
 
-```{r distribution_comparison, eval = has_predictions}
+```{r distribution_comparison}
 # Summary statistics
 summary(schools_k$coverage)
 summary(zcta_modeled$coverage)
@@ -389,7 +375,7 @@ summary(zcta_modeled$coverage)
 
 We project the same school coverage onto the CBGs from `vignette("imuMAP", package = "imuMAP")`, using the same eligibility rules and allocation options, and map both results on one color scale:
 
-```{r zcta_cbg_compare, eval = has_predictions, fig.height = 9, fig.cap = "Projected kindergarten coverage by Census Block Group (top) and ZCTA (bottom), with school coverage in the circles."}
+```{r zcta_cbg_compare, fig.height = 9, fig.cap = "Projected kindergarten coverage by Census Block Group (top) and ZCTA (bottom), with school coverage in the circles."}
 data(populations_cbgs_sim, package = "imuMAP")
 
 geo_cbg <- canonicalize_geography(source = geo_schools_sim, target = geo_cbgs_sim)
@@ -451,7 +437,7 @@ ggplot() +
 
 The following summary compares the spread of projected coverage at the two scales:
 
-```{r zcta_cbg_summary, eval = has_predictions}
+```{r zcta_cbg_summary}
 rbind(
   cbg = summary(cbg_modeled$coverage),
   zcta = summary(zcta_modeled$coverage)
