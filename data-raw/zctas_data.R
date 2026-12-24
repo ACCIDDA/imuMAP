@@ -20,7 +20,7 @@ state_fips <- "37"
 county_names <- c("087" = "Scruggs", "099" = "Simone", "175" = "Watson")
 
 # ZCTAs do not nest within counties, and the 2020 the Census API cannot
-# filter ZCTAs by state or county. 
+# filter ZCTAs by state or county.
 
 rel_url <- paste0(
   "https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/",
@@ -41,7 +41,8 @@ rel[, AREALAND_PART := as.numeric(AREALAND_PART)]
 # three counties holding the largest share of its land (ignoring counties
 # outside the three).
 zcta_county <- rel[
-  GEOID_COUNTY_20 %in% paste0(state_fips, names(county_names)) &
+  GEOID_COUNTY_20 %in%
+    paste0(state_fips, names(county_names)) &
     AREALAND_PART > 0
 ][
   order(-AREALAND_PART),
@@ -74,8 +75,8 @@ acs <- get_acs(
 # Spatial layer: one polygon per ZCTA, as an `sf` object. ZCTA boundaries
 # change only with each decennial census, so the 2020 generalized
 # (cartographic boundary) file matches the 2024 estimates.
-# Store the layer in a projected CRS in metres 
-# (NAD83 / North Carolina State Plane), so distances and geometry checks are 
+# Store the layer in a projected CRS in metres
+# (NAD83 / North Carolina State Plane), so distances and geometry checks are
 # planar without a transform.
 geo_zctas_sim <- tigris::zctas(cb = TRUE, year = 2020, progress_bar = FALSE)
 geo_zctas_sim <- geo_zctas_sim[

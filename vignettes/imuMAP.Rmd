@@ -72,11 +72,10 @@ The source datasets should include the surveillance data along and the point loc
 
 As an example, we consider simulated latent immune coverage estimates from `imuGAP`, which are estimated across age-groups on a yearly scale. We specifically use coverage estimates for kindergartners and consider a data set of 24 school point locations (`geo_schools_sim`) categorized by institutional type (`Public`, `Private`, `Charter`) and home county (`Scruggs`, `Simone`, `Watson`).
 
-We begin by loading `imuMAP` and `data.table`. The coverage estimates come from the example model fit in `imuGAP`; we check that your installed `imuGAP` provides it, and skip the sections that need it otherwise:
+We begin by loading `imuMAP`. The coverage estimates come from the example model fit in `imuGAP`; we check that your installed `imuGAP` provides it, and skip the sections that need it otherwise:
 
 ```{r setup}
 library(imuMAP)
-library(data.table)
 
 # imuGAP example data used below; sections needing a missing one are skipped
 imugap_data <- if (requireNamespace("imuGAP", quietly = TRUE)) {
@@ -133,20 +132,17 @@ From these predictions, we extract the median first-dose coverage estimates for 
 ```{r load_predictions, eval = has_predictions}
 pred_sum <- summary(predict_sim)
 
-# extract median school coverage 
+# extract median school coverage
 schools_sim <- pred_sum[
   loc_id %in% geo_schools_sim$id & dose == 1,
-  .(id = loc_id, coverage = q50, age_min, age_max) 
+  .(id = loc_id, coverage = q50, age_min, age_max)
 ]
 
 # extract median county coverage
 county_sim <- pred_sum[
   loc_id %in% c("Scruggs", "Simone", "Watson") & dose == 1,
-  .(id = loc_id, coverage = q50) 
+  .(id = loc_id, coverage = q50)
 ]
-
-# MOVE this section - "use simulated observed data to get the enrollment size" - here
-# instead of having it in the canonicalize_demography chunk?
 ```
 
 ### Target data
@@ -336,7 +332,7 @@ cbg_modeled <- reproject(
 head(cbg_modeled)
 ```
 
-### Scenario B: Propagating Full Posterior Uncertainty
+### Propagating Full Posterior Uncertainty
 
 [TODO: propagate posterior draws through `reproject()`; its contract does not cover draws yet.]
 
@@ -395,7 +391,7 @@ ggplot() +
   theme_void()
 ```
 
-We also look at the distribution of unvaccinated children based on the projected CBG coverage. 
+We also look at the distribution of unvaccinated children based on the projected CBG coverage.
 
 ```{r map_unvaccinated, eval = has_predictions, fig.cap = "Projected number of unvaccinated kindergarten-age children by Census Block Group, with school locations overlaid."}
 # Counts of children per CBG from projected coverage and known population
@@ -461,7 +457,7 @@ summary(schools_k$coverage)
 summary(cbg_modeled$coverage)
 ```
 
-The resulting maps reveals spatial variation in immunity across residential areas that were previously obscured when viewing discrete school facilities in isolation.
+The resulting maps reveal spatial variation in immunity across residential areas that were previously obscured when viewing discrete school facilities in isolation.
 
 ---
 

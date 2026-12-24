@@ -42,7 +42,6 @@ As in `vignette("imuMAP", package = "imuMAP")`, we load in the source data from 
 
 ```{r zcta_setup}
 library(imuMAP)
-library(data.table)
 
 data(geo_schools_sim, package = "imuMAP")
 
@@ -59,11 +58,16 @@ has_predictions <- has_observations && "fit_sim" %in% imugap_data
 data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")
 locs <- imuGAP::canonicalize_locations(locations_sim)
 
-ages <- 2:18
-reference_cohort <- max(populations_sim$cohort) - diff(range(ages))
+# Predict coverage for the Census age band [5, 10), ages 5 to 9, at the latest
+# time the fit covers every age in the band (see the CBG vignette)
+ageband_min <- 5L
+ageband_max <- 10L
+reference_cohort <- max(populations_sim$cohort) -
+  ((ageband_max - 1L) - ageband_min)
 target_sim <- imuGAP::create_target(
   location = locs$loc_id,
-  age = ages,
+  age_min = ageband_min,
+  age_max = ageband_max,
   cohort = reference_cohort,
   dose = c(1, 2),
   mode = "snapshot"
@@ -71,11 +75,11 @@ target_sim <- imuGAP::create_target(
 pred_sum <- summary(predict(fit_sim, target = target_sim, posterior_size = 100))
 
 schools_sim <- pred_sum[
-  loc_id %in% geo_schools_sim$id & age == 5 & dose == 1,
-  .(id = loc_id, coverage = q50)
+  loc_id %in% geo_schools_sim$id & dose == 1,
+  .(id = loc_id, coverage = q50, age_min, age_max)
 ]
 county_sim <- pred_sum[
-  loc_id %in% c("Scruggs", "Simone", "Watson") & age == 5 & dose == 1,
+  loc_id %in% c("Scruggs", "Simone", "Watson") & dose == 1,
   .(id = loc_id, coverage = q50)
 ]
 ```
@@ -201,9 +205,11 @@ ggplot() +
 
 Because we kept every ZCTA that has any share of land lying within the three counties, several ZCTAs reach past the county boundaries (black outlines).
 
+Read the ZCTA results with this overhang in mind. Each ZCTA population counts every child in the ZCTA, including children who live outside the three counties, while the source data only includes schools inside them. Some ZCTAs lie mostly outside, so their projected coverage and numbers of unvaccinated children describe many children whom these schools may not serve. For the same reason, the ZCTAs hold more children in total than the CBGs, and the two sets of results do not describe the same population.
+
 The following map compares the spatial reach of the two target geographies. The CBGs nest within the counties and stop at their boundaries, while the ZCTAs are larger and several extend well past them:
 
-```{r zcta_map_reach, eval = has_predictions, fig.cap = "Boundaries of the CBGs (orange, dashed) and ZCTAs (blue, solid), with county boundaries in black."}
+```{r zcta_map_reach, eval = has_predictions, fig.cap = "Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with county boundaries in black."}
 ggplot() +
   geom_sf(
     data = geo_cbgs_sim, aes(colour = "CBG", linetype = "CBG"),
@@ -245,10 +251,10 @@ school_enrollment <- imuGAP::observations_sim[
 ]
 schools_k <- merge(schools_sim, school_enrollment, by = "id")[
   ,
-  .(id, count, coverage, age_min = 5L, age_max = 10L)
+  .(id, count, coverage, age_min, age_max)
 ]
 zctas_k <- populations_zctas_sim[
-  age_min <= 5 & age_max > 5,
+  age_min == ageband_min & age_max == ageband_max,
   .(id, count = population, age_min, age_max)
 ]
 
