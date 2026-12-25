@@ -27,10 +27,10 @@ jobs:
             exit 0
           fi
           VERSION=$(grep -E '^Version:' DESCRIPTION | sed -E 's/Version:[[:space:]]*//')
-          if grep -qE "^# (imugap\.maps|imuMAP)[[:space:]]+$VERSION([[:space:]]|$)" NEWS.md; then
+          if grep -qE "^# imuMAP[[:space:]]+$VERSION([[:space:]]|$)" NEWS.md; then
             echo "NEWS.md heading found for version $VERSION."
           else
-            echo "::warning::NEWS.md has no '# imugap.maps $VERSION' heading. Add one before the release lands on CRAN."
+            echo "::warning::NEWS.md has no '# imuMAP $VERSION' heading. Add one before the release lands on CRAN."
           fi
 
   submit:

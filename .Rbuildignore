@@ -6,7 +6,6 @@
 ^pkgdown$
 ^\.github$
 ^\.lintr$
-^\.covrignore$
 ^\.codecov\.ya?ml$
 ^air\.toml$
 ^justfile$

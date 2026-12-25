@@ -10,4 +10,4 @@ linters: linters_with_defaults(
     )
   )
 encoding: "UTF-8"
-exclusions: list("inst/scripts", "inst/analysis", "data-raw")
+exclusions: list("inst/analysis", "data-raw")
