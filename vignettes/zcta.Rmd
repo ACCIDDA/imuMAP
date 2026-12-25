@@ -1,6 +1,8 @@
 ---
 title: "Projecting Coverage onto ZIP Code Tabulation Areas"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    highlight_downlit: true
 vignette: >
   %\VignetteIndexEntry{Projecting Coverage onto ZIP Code Tabulation Areas}
   %\VignetteEngine{knitr::rmarkdown}
@@ -39,6 +41,12 @@ As in `vignette("imuMAP", package = "imuMAP")`, we load in the source data from 
 
 <details>
 <summary>Show source data code</summary>
+
+```{r zcta_help_links, include = FALSE}
+# open imuMAP help pages from the links in the installed vignette
+source(system.file("helpers", "help_links.R", package = "imuMAP", mustWork = TRUE))
+use_help_links()
+```
 
 ```{r zcta_setup}
 library(imuMAP)

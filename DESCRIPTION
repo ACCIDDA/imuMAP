@@ -30,6 +30,7 @@ Imports:
 Suggests: 
     covr,
     devtools,
+    downlit,
     ggplot2,
     imuGAP (>= 0.3.0),
     knitr,
@@ -41,7 +42,9 @@ Suggests:
     roxyglobals,
     scales,
     spelling,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr,
+    xml2
 VignetteBuilder: 
     knitr
 Config/testthat/edition: 3
