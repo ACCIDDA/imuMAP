@@ -155,8 +155,9 @@ vaccination coverage estimates across spatial organizations and scales.
   the API. Index each script in `demo/00Index`, guard `Suggests` packages with
   `requireNamespace()`, attach every package (including `library(imuMAP)`), and verify with a
   `just demos` recipe, since `R CMD check` never runs demos.
-- Write function names in vignettes as plain code spans (`` `fun()` `` or `` `pkg::fun()` ``);
-  `inst/helpers/help_links.R` links them in the installed vignette, and `pkgdown` on the site.
+- Write function names in vignettes as plain code spans (`` `fun()` `` or `` `pkg::fun()` ``),
+  which `downlit` links. Each vignette sets `highlight_downlit: true` and calls
+  `use_help_links()` from `inst/helpers/help_links.R`.
 - Put code shared by demos and vignettes that is not API (e.g. plotting helpers) in
   `inst/helpers/<name>.R` and load it with
   `source(system.file("helpers", "<name>.R", package = "imuMAP", mustWork = TRUE))`. Never use

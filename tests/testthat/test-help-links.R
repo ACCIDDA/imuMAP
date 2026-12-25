@@ -3,28 +3,33 @@ source(
   local = TRUE
 )
 
-test_that("add_help_links links exported and qualified function names", {
-  expect_equal(
-    add_help_links("Call `reproject()`."),
-    "Call [`reproject()`](../html/reproject.html)."
+# `downlit` options are unset, and restored after each test
+local_downlit_options <- function(env = parent.frame()) {
+  withr::local_options(
+    downlit.package = NULL,
+    downlit.attached = NULL,
+    downlit.topic_index = NULL,
+    downlit.topic_path = NULL,
+    .local_envir = env
   )
-  expect_equal(
-    add_help_links("`data.table::copy()` and `reproject()`"),
-    paste(
-      "[`data.table::copy()`](../../data.table/html/copy.html) and",
-      "[`reproject()`](../html/reproject.html)"
-    )
-  )
+}
+
+test_that("use_help_links points an installed package's topics at html/", {
+  skip_if_not_installed("withr")
+  local_downlit_options()
+  withr::local_envvar(IN_PKGDOWN = "")
+  use_help_links("stats")
+
+  expect_equal(getOption("downlit.package"), "stats")
+  expect_equal(getOption("downlit.topic_path"), "../html/")
+  expect_equal(getOption("downlit.topic_index")[["median"]], "median")
 })
 
-test_that("add_help_links leaves other text unchanged", {
-  same <- c(
-    "`mean()` is not exported here",
-    "[`reproject()`](https://example.org) is already linked",
-    "`reproject(geography)` has arguments",
-    "```r\n# `reproject()` in a code block\n```"
-  )
-  for (x in same) {
-    expect_equal(add_help_links(x), x)
-  }
+test_that("use_help_links does nothing under pkgdown", {
+  skip_if_not_installed("withr")
+  local_downlit_options()
+  withr::local_envvar(IN_PKGDOWN = "true")
+  use_help_links("stats")
+
+  expect_null(getOption("downlit.topic_path"))
 })

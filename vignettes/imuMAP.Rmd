@@ -1,6 +1,8 @@
 ---
 title: "Getting Started: Typical Workflow"
-output: rmarkdown::html_vignette
+output:
+  rmarkdown::html_vignette:
+    highlight_downlit: true
 vignette: >
   %\VignetteIndexEntry{Getting Started: Typical Workflow}
   %\VignetteEngine{knitr::rmarkdown}
@@ -80,7 +82,7 @@ library(imuGAP)
 ```
 
 ```{r help_links, include = FALSE}
-# link function names to their help pages in the installed vignette
+# open imuMAP help pages from the links in the installed vignette
 source(system.file("helpers", "help_links.R", package = "imuMAP", mustWork = TRUE))
 use_help_links()
 ```
