@@ -11,7 +11,9 @@ administrative/geographic scales, and cartographic visualizations.
 
 ## What’s here today
 
-A thin wrapper around `imuGAP::imuGAP()` packaged as a shell CLI:
+A thin wrapper around
+[`imuGAP::imuGAP()`](https://accidda.github.io/imuGAP/reference/imuGAP-package.html)
+packaged as a shell CLI:
 
 - [`install_cli()`](https://accidda.github.io/imuMAP/reference/install_cli.md)
   — drops a symlink in `~/.local/bin` so `imugap` is on PATH.
@@ -89,6 +91,8 @@ MIT. See [LICENSE](https://accidda.github.io/imuMAP/LICENSE.md).
   : Simulated Census Block Group Boundaries
 - [`geo_schools_sim`](https://accidda.github.io/imuMAP/reference/geo_schools_sim.md)
   : Simulated School Locations
+- [`geo_zctas_sim`](https://accidda.github.io/imuMAP/reference/geo_zctas_sim.md)
+  : Simulated ZIP Code Tabulation Area Boundaries
 - [`imumap_options()`](https://accidda.github.io/imuMAP/reference/imumap_options.md)
   : Configure Allocation Rules
 - [`install_cli()`](https://accidda.github.io/imuMAP/reference/install_cli.md)
@@ -97,6 +101,8 @@ MIT. See [LICENSE](https://accidda.github.io/imuMAP/LICENSE.md).
   : Create Distance Decay Kernel Options
 - [`populations_cbgs_sim`](https://accidda.github.io/imuMAP/reference/populations_cbgs_sim.md)
   : Simulated Child Populations by Census Block Group and Age Band
+- [`populations_zctas_sim`](https://accidda.github.io/imuMAP/reference/populations_zctas_sim.md)
+  : Simulated Child Populations by ZIP Code Tabulation Area and Age Band
 - [`print(`*`<imumap_allocation_tier>`*`)`](https://accidda.github.io/imuMAP/reference/print.imumap_allocation_tier.md)
   : Print Allocation Tier Summary
 - [`print(`*`<imumap_demography>`*`)`](https://accidda.github.io/imuMAP/reference/print.imumap_demography.md)
@@ -118,3 +124,5 @@ MIT. See [LICENSE](https://accidda.github.io/imuMAP/LICENSE.md).
 
 - [Getting Started: Typical
   Workflow](https://accidda.github.io/imuMAP/articles/imuMAP.md):
+- [Projecting Coverage onto ZIP Code Tabulation
+  Areas](https://accidda.github.io/imuMAP/articles/zcta.md):

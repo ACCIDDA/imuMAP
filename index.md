@@ -11,7 +11,9 @@ administrative/geographic scales, and cartographic visualizations.
 
 ## What’s here today
 
-A thin wrapper around `imuGAP::imuGAP()` packaged as a shell CLI:
+A thin wrapper around
+[`imuGAP::imuGAP()`](https://accidda.github.io/imuGAP/reference/imuGAP-package.html)
+packaged as a shell CLI:
 
 - [`install_cli()`](https://accidda.github.io/imuMAP/reference/install_cli.md)
   — drops a symlink in `~/.local/bin` so `imugap` is on PATH.

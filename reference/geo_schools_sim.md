@@ -1,10 +1,11 @@
 # Simulated School Locations
 
 Synthetic point locations for the 24 simulated schools in
-`imuGAP::locations_sim`, spread across three simulated counties
-(Scruggs, Simone, Watson). We place each school at a random point inside
-a Census Block Group of its county, chosen in proportion to school-age
-population, so the locations do not correspond to real schools.
+[`imuGAP::locations_sim`](https://accidda.github.io/imuGAP/reference/locations_sim.html),
+spread across three simulated counties (Scruggs, Simone, Watson). We
+place each school at a random point inside a Census Block Group of its
+county, chosen in proportion to school-age population, so the locations
+do not correspond to real schools.
 
 ## Format
 
