@@ -71,35 +71,33 @@
 <div class="section level2">
 <h2 id="whats-here-today">What’s here today<a class="anchor" aria-label="anchor" href="#whats-here-today"></a>
 </h2>
-<p>A thin wrapper around <code><a href="https://accidda.github.io/imuGAP/reference/imuGAP-package.html" class="external-link">imuGAP::imuGAP()</a></code> packaged as a shell CLI:</p>
+<p><code>imuMAP</code> re-projects coverage estimates from one set of places, such as schools, onto another, such as Census Block Groups:</p>
+<ol style="list-style-type: decimal">
+<li>
+<code><a href="reference/canonicalize_geography.html">canonicalize_geography()</a></code> checks the source and target <code>sf</code> layers.</li>
+<li>
+<code><a href="reference/canonicalize_demography.html">canonicalize_demography()</a></code> checks the populations by age band for those places.</li>
+<li>
+<code><a href="reference/imumap_options.html">imumap_options()</a></code> sets the allocation rules: distance decay, eligibility and tiers.</li>
+<li>
+<code><a href="reference/reproject.html">reproject()</a></code> allocates source counts and coverage onto the targets.</li>
+</ol>
+<p>The vignettes walk through the workflow:</p>
 <ul>
 <li>
-<code><a href="reference/install_cli.html">install_cli()</a></code> — drops a symlink in <code>~/.local/bin</code> so <code>imugap</code> is on PATH.</li>
+<code><a href="articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code> projects school coverage onto Census Block Groups.</li>
 <li>
-<code>inst/scripts/imugap.R</code> — the script the symlink points at. Reads <code>observations.{csv,rds}</code>, <code>populations.{csv,rds}</code>, <code>locations.{csv,rds}</code> from an input directory, runs imuGAP’s canonicalize + sampler, writes <code>fit.rds</code> (a raw stanfit) to the output directory.</li>
+<code><a href="articles/zcta.html">vignette("zcta", package = "imuMAP")</a></code> projects the same coverage onto ZIP Code Tabulation Areas.</li>
 </ul>
-<p>Usage:</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="ex">imugap</span> input/ output/</span></code></pre></div>
-<p>The current package focuses on the core workflow for model execution and does not yet include post-processing, aggregation, or geospatial functions.</p>
-</div>
-<div class="section level2">
-<h2 id="what-might-land-here-later">What might land here later<a class="anchor" aria-label="anchor" href="#what-might-land-here-later"></a>
-</h2>
-<p>A few directions have been discussed; none are committed:</p>
-<ul>
-<li>Post-processing helpers that turn a stanfit into the tabular shapes downstream consumers (e.g. the <a href="https://github.com/ACCIDDA/measles-dashboard" class="external-link">measles dashboard</a>) need.</li>
-<li>Geospatial joins between school-level model output and standardized location data from <a href="https://github.com/ACCIDDA/USImmunityProfiles" class="external-link">USImmunityProfiles</a>.</li>
-<li>CLI subcommands beyond “run the model.”</li>
-</ul>
-<p>We expect the scope to firm up as the dashboard’s CSV consumption work (<a href="https://github.com/ACCIDDA/measles-dashboard/issues/20" class="external-link">measles-dashboard#20</a>) and the broader release prep on imuGAP land.</p>
+<p>The package does not fit statistical models. It can take estimates from <code>imuGAP</code>, or from any other source with the same input columns.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># install.packages("remotes")</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"ACCIDDA/imuMAP"</span><span class="op">)</span></span></code></pre></div>
-<p>Requires imuGAP, which is currently a GitHub-only dependency (declared under <code>Remotes:</code> in <code>DESCRIPTION</code>). Once imuGAP is on CRAN that line can go away.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"ACCIDDA/imuMAP"</span><span class="op">)</span></span></code></pre></div>
+<p>The vignettes also use <code>imuGAP</code> (0.3.0 or later), which is not yet on CRAN. Until it is, <code>DESCRIPTION</code> points to a release candidate under <code>Remotes:</code>, and installing it compiles Stan models from source.</p>
 </div>
 <div class="section level2">
 <h2 id="repository-status">Repository status<a class="anchor" aria-label="anchor" href="#repository-status"></a>

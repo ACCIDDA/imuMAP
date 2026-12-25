@@ -20,8 +20,6 @@
   : Simulated ZIP Code Tabulation Area Boundaries
 - [`imumap_options()`](https://accidda.github.io/imuMAP/reference/imumap_options.md)
   : Configure Allocation Rules
-- [`install_cli()`](https://accidda.github.io/imuMAP/reference/install_cli.md)
-  : Install imuGAP CLI to PATH
 - [`kernel_options()`](https://accidda.github.io/imuMAP/reference/kernel_options.md)
   : Create Distance Decay Kernel Options
 - [`populations_cbgs_sim`](https://accidda.github.io/imuMAP/reference/populations_cbgs_sim.md)

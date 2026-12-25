@@ -148,7 +148,7 @@ target_sim <- imuGAP::create_target(
 
 predict_sim <- predict(fit_sim, target = target_sim, posterior_size = 100)
 #> 
-#>  Elapsed Time: 0.006 seconds (Generated Quantities)
+#>  Elapsed Time: 0.012 seconds (Generated Quantities)
 ```
 
 From these predictions, we extract the median first-dose coverage

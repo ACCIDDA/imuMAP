@@ -62,7 +62,7 @@ target_sim <- imuGAP::create_target(
 )
 pred_sum <- summary(predict(fit_sim, target = target_sim, posterior_size = 100))
 #> 
-#>  Elapsed Time: 0.006 seconds (Generated Quantities)
+#>  Elapsed Time: 0.012 seconds (Generated Quantities)
 
 schools_sim <- pred_sum[
   loc_id %in% geo_schools_sim$id & dose == 1,
