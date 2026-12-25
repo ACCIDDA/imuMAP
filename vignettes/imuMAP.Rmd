@@ -79,13 +79,19 @@ library(imuMAP)
 library(imuGAP)
 ```
 
+```{r help_links, include = FALSE}
+# link function names to their help pages in the installed vignette
+source(system.file("helpers", "help_links.R", package = "imuMAP", mustWork = TRUE))
+use_help_links()
+```
+
 We then load the simulated school locations from `imuMAP`:
 
 ```{r load_data}
 data(geo_schools_sim)
 ```
 
-`imuGAP` ships an example model fit, `fit_sim`, rather than its predictions, because predicting from a fit takes under a second. We predict coverage "now" at every location for the age band the Census population data use, ages 5 to 9, and both doses, at the latest time the fit covers every age in the band. `imuGAP` predicts coverage for an age range by mixing its single ages, weighted equally by default. `predict()` uses the last 100 posterior draws and warns that it does not check whether so few draws are adequate; we silence that warning here.
+`imuGAP` ships an example model fit, `fit_sim`, rather than its predictions, because predicting from a fit takes under a second. We predict coverage "now" at every location for the age band the Census population data use, ages 5 to 9, and both doses, at the latest time the fit covers every age in the band. `imuGAP` predicts coverage for an age range by mixing its single ages, weighted equally by default. `imuGAP::predict.imugap_fit()` uses the last 100 posterior draws and warns that it does not check whether so few draws are adequate; we silence that warning here.
 
 ```{r predict_sim, warning = FALSE}
 data("fit_sim", "locations_sim", "populations_sim", package = "imuGAP")

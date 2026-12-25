@@ -40,6 +40,12 @@ As in `vignette("imuMAP", package = "imuMAP")`, we load in the source data from 
 <details>
 <summary>Show source data code</summary>
 
+```{r zcta_help_links, include = FALSE}
+# link function names to their help pages in the installed vignette
+source(system.file("helpers", "help_links.R", package = "imuMAP", mustWork = TRUE))
+use_help_links()
+```
+
 ```{r zcta_setup}
 library(imuMAP)
 library(imuGAP)

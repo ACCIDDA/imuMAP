@@ -149,12 +149,14 @@ vaccination coverage estimates across spatial organizations and scales.
 
 ## 6. Demos and Shared Non-API Helpers
 
-`imuMAP` has no `demo/` or `inst/helpers/` yet. When adding them, follow `imuGAP`:
+`imuMAP` has no `demo/` yet. For demos and `inst/helpers/`, follow `imuGAP`:
 
 - Use `demo/` for runnable examples needing `Suggests`-only packages or helper code kept out of
   the API. Index each script in `demo/00Index`, guard `Suggests` packages with
   `requireNamespace()`, attach every package (including `library(imuMAP)`), and verify with a
   `just demos` recipe, since `R CMD check` never runs demos.
+- Write function names in vignettes as plain code spans (`` `fun()` `` or `` `pkg::fun()` ``);
+  `inst/helpers/help_links.R` links them in the installed vignette, and `pkgdown` on the site.
 - Put code shared by demos and vignettes that is not API (e.g. plotting helpers) in
   `inst/helpers/<name>.R` and load it with
   `source(system.file("helpers", "<name>.R", package = "imuMAP", mustWork = TRUE))`. Never use
