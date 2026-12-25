@@ -89,7 +89,7 @@ actions, both locally and in GitHub Actions CI.
 
 - Format R code with [`air`](https://github.com/posit-dev/air) (`just format`) and lint with
   `lintr` (`just lint`, rules in `.lintr`): line length of at most 100, snake_case naming, and
-  implicit returns. `inst/scripts/`, `inst/analysis/`, and `data-raw/` are excluded from linting.
+  implicit returns. `inst/analysis/` and `data-raw/` are excluded from linting.
 - Use the base R pipe (`|>`) rather than `%>%`, and prefer `data.table` and `sf` over `dplyr`.
 
 ### 2. Tracked vs. Untracked Artifacts

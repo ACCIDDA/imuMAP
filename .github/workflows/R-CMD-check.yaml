@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           R CMD build .
-          TARBALL=$(ls -1 imugap.maps_*.tar.gz 2>/dev/null || ls -1 *.tar.gz 2>/dev/null | head -n 1)
+          TARBALL=$(ls -1 imuMAP_*.tar.gz | head -n 1)
           SIZE=$(wc -c < "${TARBALL}")
           echo "Built ${TARBALL} (${SIZE} bytes)"
           if [ "${SIZE}" -gt 10485760 ]; then

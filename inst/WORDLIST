@@ -2,7 +2,6 @@ ACS
 CBG
 CBG's
 CBGs
-CLI
 CMD
 CRS
 Canonicalization
@@ -12,7 +11,6 @@ Geocoded
 Geospatial
 S3
 UDS
-USImmunityProfiles
 USPS
 Unvaccinated
 WGS
@@ -35,8 +33,5 @@ pre
 propto
 reprojects
 roxygen
-stanfit
-subcommands
-symlink
 unvaccinated
 ️

@@ -11,49 +11,36 @@ cartographic visualizations.
 
 ## What's here today
 
-A thin wrapper around `imuGAP::imuGAP()` packaged as a shell CLI:
+`imuMAP` re-projects coverage estimates from one set of places, such as
+schools, onto another, such as Census Block Groups:
 
-- `install_cli()` — drops a symlink in `~/.local/bin` so `imugap` is on
-  PATH.
-- `inst/scripts/imugap.R` — the script the symlink points at. Reads
-  `observations.{csv,rds}`, `populations.{csv,rds}`, `locations.{csv,rds}`
-  from an input directory, runs imuGAP's canonicalize + sampler, writes
-  `fit.rds` (a raw stanfit) to the output directory.
+1. `canonicalize_geography()` checks the source and target `sf` layers.
+1. `canonicalize_demography()` checks the populations by age band for those
+   places.
+1. `imumap_options()` sets the allocation rules: distance decay, eligibility
+   and tiers.
+1. `reproject()` allocates source counts and coverage onto the targets.
 
-Usage:
+The vignettes walk through the workflow:
 
-```sh
-imugap input/ output/
-```
+- `vignette("imuMAP", package = "imuMAP")` projects school coverage onto
+  Census Block Groups.
+- `vignette("zcta", package = "imuMAP")` projects the same coverage onto ZIP
+  Code Tabulation Areas.
 
-The current package focuses on the core workflow for model execution and does not yet include post-processing, aggregation, or geospatial functions.
-
-## What might land here later
-
-A few directions have been discussed; none are committed:
-
-- Post-processing helpers that turn a stanfit into the tabular shapes
-  downstream consumers (e.g. the [measles
-  dashboard](https://github.com/ACCIDDA/measles-dashboard)) need.
-- Geospatial joins between school-level model output and standardized
-  location data from
-  [USImmunityProfiles](https://github.com/ACCIDDA/USImmunityProfiles).
-- CLI subcommands beyond "run the model."
-
-We expect the scope to firm up as the dashboard's CSV consumption work
-([measles-dashboard#20](https://github.com/ACCIDDA/measles-dashboard/issues/20))
-and the broader release prep on imuGAP land.
+The package does not fit statistical models. It can take estimates from
+`imuGAP`, or from any other source with the same input columns.
 
 ## Installation
 
 ```r
-# install.packages("remotes")
-remotes::install_github("ACCIDDA/imuMAP")
+# install.packages("pak")
+pak::pak("ACCIDDA/imuMAP")
 ```
 
-Requires imuGAP, which is currently a GitHub-only dependency (declared
-under `Remotes:` in `DESCRIPTION`). Once imuGAP is on CRAN that line can
-go away.
+The vignettes also use `imuGAP` (0.3.0 or later), which is not yet on CRAN.
+Until it is, `DESCRIPTION` points to a release candidate under `Remotes:`, and
+installing it compiles Stan models from source.
 
 ## Repository status
 
