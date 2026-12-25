@@ -6,13 +6,13 @@ source(
 test_that("add_help_links links exported and qualified function names", {
   expect_equal(
     add_help_links("Call `reproject()`."),
-    "Call [`reproject()`](../../imuMAP/help/reproject)."
+    "Call [`reproject()`](../html/reproject.html)."
   )
   expect_equal(
     add_help_links("`data.table::copy()` and `reproject()`"),
     paste(
-      "[`data.table::copy()`](../../data.table/help/copy) and",
-      "[`reproject()`](../../imuMAP/help/reproject)"
+      "[`data.table::copy()`](../../data.table/html/copy.html) and",
+      "[`reproject()`](../html/reproject.html)"
     )
   )
 })

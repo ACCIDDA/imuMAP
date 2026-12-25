@@ -20,9 +20,11 @@ add_help_links <- function(x, package = "imuMAP") {
       topic <- sub("^.*::", "", name)
       qualified <- grepl("::", name, fixed = TRUE)
       pkg <- ifelse(qualified, sub("::.*$", "", name), package)
+      # CRAN rewrites these relative html/ paths to its reference manuals
+      path <- ifelse(pkg == package, "../html/", sprintf("../../%s/html/", pkg))
       ifelse(
         qualified | topic %in% exports,
-        sprintf("[%s](../../%s/help/%s)", spans, pkg, topic),
+        sprintf("[%s](%s%s.html)", spans, path, topic),
         spans
       )
     }
