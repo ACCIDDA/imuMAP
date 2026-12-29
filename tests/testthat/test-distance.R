@@ -52,14 +52,14 @@ test_that("split_inputs pairs layers with aligned populations", {
   gd <- make_inputs(
     points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 10), school_type = "pub"),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10), urban = TRUE),
-    src_count = c(10, 20),
+    src_pop = c(10, 20),
     tgt_pop = c(100, 200)
   )
   parts <- split_inputs(gd$geography, gd$demography)
 
   expect_identical(parts$source, gd$geography$source)
   expect_identical(parts$target, gd$geography$target)
-  expect_equal(parts$source_count, c(s1 = 10, s2 = 20))
+  expect_equal(parts$source_population, c(s1 = 10, s2 = 20))
   expect_equal(parts$target_population, c(c1 = 100, c2 = 200))
 })
 
@@ -74,14 +74,14 @@ test_that("split_inputs sums populations over all age bands", {
         id = "s1",
         age_min = 5,
         age_max = 15,
-        count = 10,
+        population = 10,
         coverage = 0.9
       ),
       target = data.frame(
         id = c("c1", "c1", "c2", "c2"),
         age_min = c(5, 10, 5, 10),
         age_max = c(10, 15, 10, 15),
-        count = c(100, 5, 200, 7)
+        population = c(100, 5, 200, 7)
       ),
       geography = geo
     ),
@@ -89,7 +89,7 @@ test_that("split_inputs sums populations over all age bands", {
   )
   parts <- split_inputs(geo, dem)
 
-  expect_equal(parts$source_count, c(s1 = 10))
+  expect_equal(parts$source_population, c(s1 = 10))
   expect_equal(parts$target_population, c(c1 = 105, c2 = 207))
 })
 

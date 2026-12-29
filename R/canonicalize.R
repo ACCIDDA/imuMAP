@@ -45,7 +45,7 @@
 #'     from the current support (single points for source, polygons for
 #'     target). A source feature with several points (`MULTIPOINT`) gets its
 #'     own error: split it into single points with their own IDs, and divide
-#'     its counts between them.
+#'     its population between them.
 #'   - polygon layers with invalid geometries (e.g. self-intersecting) or
 #'     overlapping polygons (polygons may share boundaries).
 #'   - source locations outside every target polygon (a location exactly on a
@@ -412,7 +412,7 @@ is_source_target_list <- function(x) {
 #'   the source age bands to the target age bands, and returns tables keyed to
 #'   the geography's locations.
 #'
-#' @param source a [data.frame()] of source counts and coverage by age band,
+#' @param source a [data.frame()] of source populations and coverage by age band,
 #'   with columns:
 #'   - `id`: location IDs, of the same type as the geography's source IDs.
 #'   - `age_min`: non-negative numbers, with no missing values, giving the
@@ -420,28 +420,27 @@ is_source_target_list <- function(x) {
 #'   - `age_max`: numbers greater than `age_min`, giving the exclusive end of
 #'     the age band. This column is optional, and missing values (or a
 #'     missing column) mean `age_min + 1`.
-#'   - `count`: non-negative numbers (a `population` column is accepted as
-#'     `count`).
-#'   - `coverage`: numbers from 0 to 1.
+#'   - `population`: non-negative numbers.
+#'   - `coverage`: numbers from 0 to 1, with no missing values.
 #'
 #'   Within each location, the age bands must not overlap and must leave no
 #'   gaps. Every location must have the same age bands, so the table has one
 #'   age range and one breakdown. The source age range must cover the target
 #'   age range. Other columns are kept.
-#' @param target a [data.frame()] of target counts by age band, with columns:
+#' @param target a [data.frame()] of target populations by age band, with columns:
 #'   - `id`: location IDs, of the same type as the geography's target IDs.
 #'   - `age_min`: non-negative numbers, with no missing values, giving the
 #'     inclusive start of the age band.
 #'   - `age_max`: numbers greater than `age_min`, giving the exclusive end of
 #'     the age band. This column is optional, and missing values (or a
 #'     missing column) mean `age_min + 1`.
-#'   - `count`: non-negative numbers (a `population` column is accepted as
-#'     `count`).
+#'   - `population`: non-negative numbers.
 #'
 #'   Within each location, the age bands must not overlap and must leave no
 #'   gaps. Every location must have the same age bands, so the table has one
 #'   age range and one breakdown, which may differ from the source's. Other
-#'   columns are kept, except `coverage`, which is dropped with a warning.
+#'   columns are kept, except `coverage` and `allocated_population`, which are
+#'   dropped with a warning.
 #' @param geography an `imumap_geography` object from
 #'   [canonicalize_geography()], or a list with `sf` elements `source` and
 #'   `target`, which `canonicalize_demography()` canonicalizes first.
@@ -454,7 +453,7 @@ is_source_target_list <- function(x) {
 #'   locations. Every location in the geography must have rows in the
 #'   corresponding table, and rows for locations the corresponding geography
 #'   layer lacks are dropped, with a message. Each row gives the
-#'   count for one location in one age band, from `age_min` (inclusive) to
+#'   population of one location in one age band, from `age_min` (inclusive) to
 #'   `age_max` (exclusive), as in `imuGAP`. For example, the band for ages 5 to
 #'   9 is `age_min = 5` and `age_max = 10`. When `age_max` is missing, the
 #'   function fills in `age_min + 1`, as in `imuGAP`, and informs you.
@@ -464,13 +463,13 @@ is_source_target_list <- function(x) {
 #'   outside the target age range are dropped, with a message. The function
 #'   then gives the source the target's bands in two steps:
 #'   1. Split: each source band is split at every target band boundary inside
-#'      it. Its count is divided between the pieces in proportion to their age
+#'      it. Its population is divided between the pieces in proportion to their age
 #'      span, assuming ages are spread evenly within the band, and its
 #'      coverage stays the same. Pieces outside the target age range are
 #'      dropped. The function warns when it splits a band.
 #'   1. Merge: within each location, the pieces inside each target band are
-#'      merged. Counts are summed, and coverage is the average weighted by
-#'      count (a plain mean if the counts sum to zero). Other `source` columns
+#'      merged. Populations are summed, and coverage is the average weighted by
+#'      population (a plain mean if the populations sum to zero). Other `source` columns
 #'      describe a location, so each must have one value per location, and
 #'      the merged rows carry it.
 #'
@@ -488,8 +487,8 @@ is_source_target_list <- function(x) {
 #'     double count as one numeric type).
 #'   - `geography` source or target locations that have no rows in the
 #'     corresponding `source` or `target` table.
-#'   - non-numeric or negative counts.
-#'   - coverage that is non-numeric or outside \[0, 1\].
+#'   - non-numeric or negative populations.
+#'   - coverage that is missing, non-numeric, or outside \[0, 1\].
 #'   - missing `age_min` values.
 #'   - age bands that are non-numeric, negative, or have `age_max` not above
 #'     `age_min`.
@@ -500,21 +499,22 @@ is_source_target_list <- function(x) {
 #'   - a source age range that does not cover the target age range.
 #'   - `source` columns other than the standard ones that take more than one
 #'     value within a location.
-#'   - source counts that exceed the target count in an age band, once the
+#'   - source populations that exceed the target population in an age band, once the
 #'     source is aligned.
 #'
 #'   It warns when:
-#'   - the target has a `coverage` column (the function ignores it).
+#'   - the target has a `coverage` or `allocated_population` column (the
+#'     function ignores it).
 #'   - a source age band is split to match the target age bands.
 #'   - any column has missing values.
 #'
 #' @return an `imumap_demography` object, a list with elements:
 #'   - `source`: a [data.table::data.table()] with columns `id`, `age_min`,
-#'     `age_max`, `count` and `coverage`, plus any other `source` columns whose
+#'     `age_max`, `population` and `coverage`, plus any other `source` columns whose
 #'     values survive merging, with one row per `id` and target age band.
 #'   - `target`: a [data.table::data.table()] with columns `id`, `age_min`,
-#'     `age_max` and `count`, plus any other `target` columns except
-#'     `coverage`, one row per `id` and age band.
+#'     `age_max` and `population`, plus any other `target` columns except
+#'     `coverage` and `allocated_population`, one row per `id` and age band.
 #'
 #'   In both, `id` keeps the type it has in the geography, only IDs in the
 #'   geography remain, and the age bands are the target's.
@@ -528,9 +528,9 @@ is_source_target_list <- function(x) {
 #' dem <- canonicalize_demography(
 #'   source = data.frame(
 #'     id = c("s1", "s2"), age_min = 5, age_max = 10,
-#'     count = c(40, 60), coverage = c(0.88, 0.93)
+#'     population = c(40, 60), coverage = c(0.88, 0.93)
 #'   ),
-#'   target = data.frame(id = "c1", age_min = 5, age_max = 10, count = 250),
+#'   target = data.frame(id = "c1", age_min = 5, age_max = 10, population = 250),
 #'   geography = list(source = src, target = tgt)
 #' )
 #'
@@ -547,15 +547,8 @@ canonicalize_demography <- function(source, target, geography) {
   src <- data.table::copy(data.table::as.data.table(source))
   tgt <- data.table::copy(data.table::as.data.table(target))
 
-  # accept "population" as an alias for the "count" column
-  for (dt in list(src, tgt)) {
-    if (!"count" %in% names(dt) && "population" %in% names(dt)) {
-      data.table::setnames(dt, "population", "count")
-    }
-  }
-
   # check that the source has the required columns
-  for (col in c("id", "age_min", "count", "coverage")) {
+  for (col in c("id", "age_min", "population", "coverage")) {
     stop_fmt_if(
       !col %in% names(src),
       ERR_MISSING_COLUMN,
@@ -565,7 +558,7 @@ canonicalize_demography <- function(source, target, geography) {
   }
 
   # check that the target has the required columns
-  for (col in c("id", "age_min", "count")) {
+  for (col in c("id", "age_min", "population")) {
     stop_fmt_if(
       !col %in% names(tgt),
       ERR_MISSING_COLUMN,
@@ -578,12 +571,11 @@ canonicalize_demography <- function(source, target, geography) {
   src <- fill_age_max(src, "source")
   tgt <- fill_age_max(tgt, "target")
 
-  # warning message if coverage column is in the target
-  warn_fmt_if(
-    "coverage" %in% names(tgt),
-    MSG_COVERAGE_IN_TARGET,
-    name = "target"
-  )
+  # warn about columns in the target that the output replaces
+  ignored <- intersect(c("coverage", "allocated_population"), names(tgt))
+  for (col in ignored) {
+    warn_fmt_if(TRUE, MSG_IGNORED_TARGET_COLUMN, col = col, name = "target")
+  }
 
   # warnings if there are missing data/NAs in any column of source or target
   # (checked up front so the user sees them before any error that NAs cause)
@@ -611,15 +603,15 @@ canonicalize_demography <- function(source, target, geography) {
   src <- reconcile_ids(src, geography$source$id, "source")
   tgt <- reconcile_ids(tgt, geography$target$id, "target")
 
-  # counts must be numeric and non-negative
+  # populations must be numeric and non-negative
   stop_fmt_if(
-    !is.numeric(src$count) || any(src$count < 0, na.rm = TRUE),
-    ERR_INVALID_COUNT,
+    !is.numeric(src$population) || any(src$population < 0, na.rm = TRUE),
+    ERR_INVALID_POPULATION,
     name = "source"
   )
   stop_fmt_if(
-    !is.numeric(tgt$count) || any(tgt$count < 0, na.rm = TRUE),
-    ERR_INVALID_COUNT,
+    !is.numeric(tgt$population) || any(tgt$population < 0, na.rm = TRUE),
+    ERR_INVALID_POPULATION,
     name = "target"
   )
 
@@ -629,6 +621,14 @@ canonicalize_demography <- function(source, target, geography) {
       any(src$coverage < 0 | src$coverage > 1, na.rm = TRUE),
     ERR_INVALID_COVERAGE,
     name = "source"
+  )
+
+  # missing coverage has no safe default: 0 would mean no one is vaccinated
+  stop_fmt_if(
+    anyNA(src$coverage),
+    ERR_MISSING_COVERAGE,
+    name = "source",
+    ids = src$id[is.na(src$coverage)]
   )
 
   # age bands must be numeric, non-negative and ordered
@@ -702,11 +702,11 @@ canonicalize_demography <- function(source, target, geography) {
   )
   src <- aligned$source
 
-  # source counts cannot exceed target counts in an age band; error if they do
+  # source populations cannot exceed target populations in an age band; error if they do
   src_band <- age_band_label(src)
   tgt_band <- age_band_label(tgt)
-  src_tot <- tapply(src$count, src_band, sum, na.rm = TRUE)
-  tgt_tot <- tapply(tgt$count, tgt_band, sum, na.rm = TRUE)
+  src_tot <- tapply(src$population, src_band, sum, na.rm = TRUE)
+  tgt_tot <- tapply(tgt$population, tgt_band, sum, na.rm = TRUE)
   exceeds <- names(src_tot)[src_tot > tgt_tot[names(src_tot)]]
   stop_fmt_if(
     length(exceeds) > 0,
@@ -721,10 +721,10 @@ canonicalize_demography <- function(source, target, geography) {
     )
   )
 
-  # drop the target coverage column (warned about above) so it doesn't mix
-  # with the source coverage values in the combined table
-  if ("coverage" %in% names(tgt)) {
-    tgt <- tgt[, setdiff(names(tgt), "coverage"), with = FALSE]
+  # drop the ignored target columns (warned about above) so they don't mix
+  # with the source coverage or the allocated output
+  if (length(ignored) > 0) {
+    tgt <- tgt[, setdiff(names(tgt), ignored), with = FALSE]
   }
 
   structure(
@@ -772,16 +772,16 @@ fill_age_max <- function(x, name) {
 #'
 #' @description Gives the source the target's age bands in two steps. First,
 #'   each source band is split at every target band boundary inside it, with
-#'   its count divided between the pieces in proportion to their age span and
+#'   its population divided between the pieces in proportion to their age span and
 #'   its coverage kept. Pieces outside the target age range are dropped. Then
 #'   the pieces within each target band are merged per location, summing the
-#'   counts and averaging the coverage weighted by count (a plain mean if the
-#'   counts sum to zero). Other columns carry their one value per location.
+#'   populations and averaging the coverage weighted by population (a plain mean
+#'   if the populations sum to zero). Other columns carry their one value per location.
 #'   Relies on the invariants that `canonicalize_demography()` has checked: contiguous
 #'   bands, with a source age range that covers the target's.
 #'
 #' @param src the source [data.table::data.table()], with `id`, `age_min`,
-#'   `age_max`, `count` and `coverage` columns.
+#'   `age_max`, `population` and `coverage` columns.
 #' @param tgt the target [data.table::data.table()], with `age_min` and
 #'   `age_max` columns.
 #'
@@ -820,7 +820,7 @@ align_source <- function(src, tgt) {
   split <- src[pieces$row]
   share <- (pieces$piece_max - pieces$piece_min) /
     (split$age_max - split$age_min)
-  split[, count := count * share]
+  split[, population := population * share]
   band <- findInterval(pieces$piece_min, tgt_bands$age_min)
   split[, `:=`(
     age_min = tgt_bands$age_min[band],
@@ -832,16 +832,16 @@ align_source <- function(src, tgt) {
   # check_location_columns()), so each carries its first value
   keep <- setdiff(
     names(src),
-    c("id", "age_min", "age_max", "count", "coverage")
+    c("id", "age_min", "age_max", "population", "coverage")
   )
   merged <- split[,
     c(
       list(
-        count = sum(count),
-        coverage = if (sum(count) == 0) {
+        population = sum(population),
+        coverage = if (sum(population) == 0) {
           mean(coverage)
         } else {
-          sum(coverage * count) / sum(count)
+          sum(coverage * population) / sum(population)
         }
       ),
       lapply(.SD, function(x) x[1])
@@ -851,7 +851,7 @@ align_source <- function(src, tgt) {
   ]
   data.table::setcolorder(
     merged,
-    c("id", "age_min", "age_max", "count", "coverage", keep)
+    c("id", "age_min", "age_max", "population", "coverage", keep)
   )
   data.table::setorder(merged, id, age_min)
 
@@ -936,7 +936,10 @@ check_age_structure <- function(x, name) {
 #' @noRd
 #' @autoglobal
 check_location_columns <- function(x, name) {
-  other <- setdiff(names(x), c("id", "age_min", "age_max", "count", "coverage"))
+  other <- setdiff(
+    names(x),
+    c("id", "age_min", "age_max", "population", "coverage")
+  )
   varying <- other[vapply(
     other,
     \(col) x[, data.table::uniqueN(get(col)), by = id][, any(V1 > 1)],
@@ -1095,8 +1098,8 @@ print.imumap_demography <- function(x, ...) {
 #'   [canonicalize_geography()] and [canonicalize_demography()] guarantee
 #'   and does not re-validate.
 #'
-#'   Populations sum over all age bands in `demography`: source `count` per
-#'   source ID and target `count` per target ID.
+#'   Populations sum over all age bands in `demography`: source `population` per
+#'   source ID and target `population` per target ID.
 #'
 #' @param geography an `imumap_geography` object.
 #' @param demography an `imumap_demography` object canonicalized against
@@ -1105,7 +1108,7 @@ print.imumap_demography <- function(x, ...) {
 #' @return a list with elements:
 #'   - `source`: the source `sf` layer.
 #'   - `target`: the target `sf` layer, one row per polygon part.
-#'   - `source_count`: a named numeric vector of source counts, aligned to
+#'   - `source_population`: a named numeric vector of source populations, aligned to
 #'     `source$id`.
 #'   - `target_population`: a named numeric vector of target populations,
 #'     aligned to the rows of `target` (`0` for targets without a matching
@@ -1156,7 +1159,7 @@ split_geography <- function(geography) {
 
 #' @title Set Populations on Split Geography
 #'
-#' @description The demographic half of `split_inputs()`: sums `count` per ID
+#' @description The demographic half of `split_inputs()`: sums `population` per ID
 #'   over the rows of `demography`, and divides each target feature's
 #'   population between its parts by area.
 #'
@@ -1164,15 +1167,15 @@ split_geography <- function(geography) {
 #' @param demography an `imumap_demography` object canonicalized against the
 #'   geography `parts` came from; it may hold a subset of age bands.
 #'
-#' @return `parts` with `source_count` and `target_population` added, as
+#' @return `parts` with `source_population` and `target_population` added, as
 #'   described for `split_inputs()`.
 #'
 #' @keywords internal
 #' @noRd
 #' @autoglobal
 set_populations <- function(parts, demography) {
-  src_count <- demography$source[, .(n = sum(count, na.rm = TRUE)), by = id]
-  tgt_pop <- demography$target[, .(n = sum(count, na.rm = TRUE)), by = id]
+  src_pop <- demography$source[, .(n = sum(population, na.rm = TRUE)), by = id]
+  tgt_pop <- demography$target[, .(n = sum(population, na.rm = TRUE)), by = id]
 
   # look totals up by ID name, whatever the ID type
   aligned <- function(totals, ids) {
@@ -1186,7 +1189,7 @@ set_populations <- function(parts, demography) {
   unit_pop <- aligned(tgt_pop, parts$target_units)
   part_pop <- unname(unit_pop[parts$part_unit] * parts$part_share)
 
-  parts$source_count <- aligned(src_count, parts$source$id)
+  parts$source_population <- aligned(src_pop, parts$source$id)
   parts$target_population <- stats::setNames(part_pop, parts$part_unit)
   parts$part_share <- NULL
   parts

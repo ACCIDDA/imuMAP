@@ -7,7 +7,7 @@
   and aligns the source bands to the target bands.
 * `imumap_options()`, `kernel_options()`, `eligibility_rule()`,
   `eligibility_rules()` and `allocation_tier()` configure allocation.
-* `reproject()` allocates source counts and coverage onto target geographies,
+* `reproject()` allocates source populations and coverage onto target geographies,
   one age band at a time.
 * Added example data for census block groups (`geo_cbgs_sim`,
   `populations_cbgs_sim`), ZIP Code Tabulation Areas (`geo_zctas_sim`,

@@ -19,7 +19,8 @@
 #'   1. Weights each source-target pair by distance decay, eligibility, and
 #'      target population, in a single pass or tier by tier as `options`
 #'      sets.
-#'   1. Allocates source counts and coverage onto targets with those weights.
+#'   1. Allocates source populations and coverage onto targets with those
+#'      weights.
 #'
 #'   Errors and warnings from the canonicalization steps propagate unchanged,
 #'   so you can call [canonicalize_geography()] and
@@ -34,9 +35,9 @@
 #'   `county`).
 #' @param demography an `imumap_demography` object from
 #'   [canonicalize_demography()], or a list with elements `source` (a
-#'   [data.frame()] with columns `id`, `age_min`, `age_max`, `count`, and
-#'   `coverage`) and `target` (a [data.frame()] with columns `id`, `age_min`,
-#'   `age_max`, and `count`).
+#'   [data.frame()] with columns `id`, `age_min`, `age_max`, `population`,
+#'   and `coverage`) and `target` (a [data.frame()] with columns `id`, `age_min`,
+#'   `age_max`, and `population`).
 #' @param options an `imumap_options` object from [imumap_options()]
 #'   (default: `imumap_options()`).
 #'
@@ -44,10 +45,13 @@
 #'   target age band, and columns:
 #'   - `id`: the target ID.
 #'   - `age_min`, `age_max`: the target age band `[age_min, age_max)`.
-#'   - `population`: the target count in that age band.
-#'   - `count`: the source count allocated to the target.
+#'   - `population`: the target population in that age band, as provided.
+#'   - `allocated_population`: the source population allocated to the target.
 #'   - `coverage`: the allocated coverage, or `NA` where no source allocates
 #'     to the target.
+#'   - any other columns of the target demography.
+#'
+#'   `id` keeps the type it has in the target demography.
 #'
 #' @examples
 #' pts <- sf::st_sfc(
@@ -70,10 +74,10 @@
 #'   demography = list(
 #'     source = data.frame(
 #'       id = c("s1", "s2"), age_min = 5, age_max = 10,
-#'       count = c(40, 60), coverage = c(0.9, 0.8)
+#'       population = c(40, 60), coverage = c(0.9, 0.8)
 #'     ),
 #'     target = data.frame(
-#'       id = c("c1", "c2"), age_min = 5, age_max = 10, count = c(100, 150)
+#'       id = c("c1", "c2"), age_min = 5, age_max = 10, population = c(100, 150)
 #'     )
 #'   ),
 #'   options = imumap_options(kernel_options = kernel_options("uniform"))
@@ -123,7 +127,7 @@ reproject <- function(
     )
   }
 
-  # allocate source counts and coverage onto targets, one age band at a time;
+  # allocate source populations and coverage onto targets, one age band at a time;
   # canonicalization has aligned the source bands to the target bands, and
   # each band weights its targets by their own population in that band
   src <- demography$source
@@ -167,14 +171,25 @@ reproject <- function(
     }
     allocated <- allocate(coverage_data = band_src, weights = weights)
 
-    data.table::data.table(
-      id = allocated$id,
-      age_min = lo,
-      age_max = hi,
-      population = pop$count[match(allocated$id, pop$id)],
-      count = allocated$count,
-      coverage = allocated$coverage
+    # the target's own rows, in geography order, keep their ID type and columns
+    res <- pop[match(allocated$id, as.character(pop$id))]
+    data.table::set(
+      res,
+      j = c("allocated_population", "coverage"),
+      value = list(allocated$allocated_population, allocated$coverage)
     )
+    data.table::setcolorder(
+      res,
+      c(
+        "id",
+        "age_min",
+        "age_max",
+        "population",
+        "allocated_population",
+        "coverage"
+      )
+    )
+    res
   }))
 
   out

@@ -53,7 +53,7 @@ multisquares_sf <- function(id, centres, r = 1, ...) {
 make_inputs <- function(
   src,
   tgt,
-  src_count = 10,
+  src_pop = 10,
   tgt_pop = 1000,
   coverage = 0.9
 ) {
@@ -63,14 +63,14 @@ make_inputs <- function(
       id = src$id,
       age_min = 5,
       age_max = 10,
-      count = src_count,
+      population = src_pop,
       coverage = coverage
     ),
     target = data.frame(
       id = tgt$id,
       age_min = 5,
       age_max = 10,
-      count = tgt_pop
+      population = tgt_pop
     ),
     geography = geography
   )

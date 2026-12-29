@@ -14,7 +14,7 @@ test_that("calc_iterative_weights decrements residual capacity across tiers", {
       cy = c(0, 0),
       district = c("d1", "d2")
     ),
-    src_count = c(80, 60),
+    src_pop = c(80, 60),
     tgt_pop = c(100, 100)
   )
 
@@ -75,7 +75,7 @@ test_that("calc_iterative_weights supports optimal transport solver", {
       type = c("pub", "priv")
     ),
     squares_sf(c("c1", "c2"), cx = c(0, 10), cy = c(0, 0)),
-    src_count = c(50, 40),
+    src_pop = c(50, 40),
     tgt_pop = c(100, 100)
   )
 
@@ -108,7 +108,7 @@ test_that("calc_iterative_weights works with downstream allocate()", {
   gd <- make_inputs(
     points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 0), type = c("a", "b")),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0.5, 3)),
-    src_count = c(100, 100),
+    src_pop = c(100, 100),
     tgt_pop = c(200, 200)
   )
 
@@ -123,23 +123,23 @@ test_that("calc_iterative_weights works with downstream allocate()", {
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
-    count = c(100, 100),
+    population = c(100, 100),
     coverage = c(0.8, 0.9)
   )
 
   res_alloc <- allocate(cov_data, w)
   expect_s3_class(res_alloc, "data.table")
   expect_equal(res_alloc$id, c("c1", "c2"))
-  expect_equal(sum(res_alloc$count), 200)
+  expect_equal(sum(res_alloc$allocated_population), 200)
   # vaccinated children are conserved: 0.8 * 100 + 0.9 * 100
-  expect_equal(sum(res_alloc$count * res_alloc$coverage), 170)
+  expect_equal(sum(res_alloc$allocated_population * res_alloc$coverage), 170)
 })
 
 test_that("print and summary methods for iterative weights produce formatted output", {
   gd <- make_inputs(
     points_sf("s1", x = 0, y = 0, type = "a"),
     squares_sf("c1", cx = 0, cy = 0),
-    src_count = 50,
+    src_pop = 50,
     tgt_pop = 100
   )
 
@@ -165,7 +165,7 @@ test_that("calc_iterative_weights reports per feature for multi-part targets", {
   gd <- suppressWarnings(make_inputs(
     points_sf("s1", x = 0, y = 0),
     multipart_targets(),
-    src_count = 10,
+    src_pop = 10,
     tgt_pop = c(100, 300)
   ))
   opts <- imumap_options(

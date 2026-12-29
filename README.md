@@ -19,7 +19,7 @@ schools, onto another, such as census block groups:
    places.
 1. `imumap_options()` sets the allocation rules: distance decay, eligibility
    and tiers.
-1. `reproject()` allocates source counts and coverage onto the targets.
+1. `reproject()` allocates source populations and coverage onto the targets.
 
 The vignettes walk through the workflow:
 
