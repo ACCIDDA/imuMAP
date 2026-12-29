@@ -3,10 +3,11 @@
 ## Overview
 
 This vignette projects school-level kindergarten coverage onto ZIP Code
-Tabulation Areas (ZCTAs) instead of the Census Block Groups (CBGs) in
-[`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md).
-ZCTAs are Census Bureau-defined geographic areal representations of ZIP
-Codes that are built using Census tabulation blocks (i.e., polygon-based
+Tabulation Areas (ZCTAs) instead of the census block groups (CBGs) in
+the [main
+vignette](https://accidda.github.io/imuMAP/articles/imuMAP.md). ZCTAs
+are Census Bureau-defined geographic areal representations of ZIP Codes
+that are built using census tabulation blocks (i.e., polygon-based
 units). They allow for the mapping and geographical analyses of the ZIP
 Codes dataset (where ZIP Codes are stored as one component of addresses
 tied to delivery points, resulting in a point-based dataset).
@@ -16,27 +17,56 @@ that for CBGs: you describe the source and target places and
 populations, `imuMAP` checks that they fit together, and
 [`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
 spreads coverage from one onto the other. Details and context for each
-step are discussed in
-[`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md).
-This vignette focuses on what changes when the target is a ZCTA.
+step are discussed in the [main
+vignette](https://accidda.github.io/imuMAP/articles/imuMAP.md). This
+vignette focuses on what changes when the target is a ZCTA.
 
 ------------------------------------------------------------------------
 
 ## 1. Loading Packages and Input Data
 
-### Source data
-
-As in
-[`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md),
-we load in the source data from `imuMAP` and the `imuGAP` example
-predicted coverage.
-
-Show source data code
+We begin by loading the packages and settings that the whole vignette
+uses:
 
 ``` r
 
 library(imuMAP)
 library(imuGAP)
+library(ggplot2)
+```
+
+Show shared plot settings
+
+``` r
+
+theme_set(
+  theme_void() +
+    theme(
+      plot.background = element_rect(fill = "white", colour = NA),
+      panel.background = element_rect(fill = "white", colour = NA)
+    )
+)
+
+# a diverging palette for coverage, centred on 95%
+piyg <- c(
+  "#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
+  "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"
+)
+mid <- 0.95
+cov_breaks <- c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99)
+squish_all <- function(x, range) scales::squish(x, range, only.finite = FALSE)
+```
+
+### Source data
+
+As in the [main
+vignette](https://accidda.github.io/imuMAP/articles/imuMAP.md), we load
+in the source data from `imuMAP` and the `imuGAP` example predicted
+coverage.
+
+Show source data code
+
+``` r
 
 data(geo_schools_sim, package = "imuMAP")
 ```
@@ -62,7 +92,7 @@ target_sim <- imuGAP::create_target(
 )
 pred_sum <- summary(predict(fit_sim, target = target_sim, posterior_size = 100))
 #> 
-#>  Elapsed Time: 0.012 seconds (Generated Quantities)
+#>  Elapsed Time: 0.007 seconds (Generated Quantities)
 
 schools_sim <- pred_sum[
   loc_id %in% geo_schools_sim$id & dose == 1,
@@ -151,17 +181,9 @@ the modeled coverage of its assigned county, and the circles show the
 modeled coverage at each school. The black lines mark the county
 boundaries:
 
+Show plotting code
+
 ``` r
-
-library(ggplot2)
-
-theme_set(
-  theme_void() +
-    theme(
-      plot.background = element_rect(fill = "white", colour = NA),
-      panel.background = element_rect(fill = "white", colour = NA)
-    )
-)
 
 # County outlines, dissolved from the CBGs, which nest within counties
 data(geo_cbgs_sim, package = "imuMAP")
@@ -175,17 +197,9 @@ counties_sf <- sf::st_sf(
 zcta_county_cov <- merge(geo_zctas_sim, county_sim, by.x = "county", by.y = "id")
 schools_geom <- merge(geo_schools_sim, schools_sim, by = "id", all.x = TRUE)
 
-piyg <- c(
-  "#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
-  "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"
-)
-
 # Mirror the lowest coverage around 95% on the logit scale, so cream marks 95%
 lo <- min(c(county_sim$coverage, schools_geom$coverage), na.rm = TRUE)
-mid <- 0.95
 hi <- plogis(2 * qlogis(mid) - qlogis(lo))
-cov_breaks <- c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99)
-squish_all <- function(x, range) scales::squish(x, range, only.finite = FALSE)
 
 scale_cov <- scale_fill_gradientn(
   colours = rev(piyg),
@@ -233,6 +247,8 @@ The following map compares the spatial reach of the two target
 geographies. The CBGs nest within the counties and stop at their
 boundaries, while the ZCTAs are larger and several extend well past
 them:
+
+Show plotting code
 
 ``` r
 
@@ -322,7 +338,7 @@ demo
 ## 3. Institutional Eligibility
 
 We use the exact same eligibility rules as for the CBG projections
-([`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md)).
+([main vignette](https://accidda.github.io/imuMAP/articles/imuMAP.md)).
 Public schools draw only from ZCTAs assigned to their own county and
 private and charter schools draw from ZCTAs within 40 km.
 
@@ -374,6 +390,8 @@ head(zcta_modeled)
 The following map shows projected kindergarten coverage by ZCTA, with
 school coverage in the circles.
 
+Show plotting code
+
 ``` r
 
 zcta_map <- merge(geo_zctas_sim, zcta_modeled, by = "id")
@@ -412,6 +430,8 @@ circles.
 The following map provides an alternative representation of the results,
 showing the projected number of unvaccinated kindergarten-age children
 in each ZCTA with school coverage depicted by the circles:
+
+Show plotting code
 
 ``` r
 
@@ -478,10 +498,10 @@ summary(zcta_modeled$coverage)
 
 ## 6. Comparing Census Block Groups (CBGs) and ZCTAs projections
 
-We project the same school coverage onto the CBGs from
-[`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md),
-using the same eligibility rules and allocation options, and map both
-results on one color scale:
+We project the same school coverage onto the CBGs from the [main
+vignette](https://accidda.github.io/imuMAP/articles/imuMAP.md), using
+the same eligibility rules and allocation options, and map both results
+on one color scale:
 
 ``` r
 
@@ -502,6 +522,11 @@ cbg_modeled <- reproject(
   demography = demo_cbg,
   options = alloc_options
 )
+```
+
+Show plotting code
+
+``` r
 
 as_layer <- function(polygons, coverage, label) {
   layer <- merge(polygons[, "id"], coverage[, .(id, coverage)], by = "id")
@@ -544,11 +569,11 @@ ggplot() +
   scale_compare
 ```
 
-![Projected kindergarten coverage by Census Block Group (top) and ZCTA
+![Projected kindergarten coverage by census block group (top) and ZCTA
 (bottom), with school coverage in the
 circles.](zcta_files/figure-html/zcta_cbg_compare-1.png)
 
-Projected kindergarten coverage by Census Block Group (top) and ZCTA
+Projected kindergarten coverage by census block group (top) and ZCTA
 (bottom), with school coverage in the circles.
 
 The following summary compares the spread of projected coverage at the
@@ -571,4 +596,4 @@ rbind(
 
 This vignette shows how `imuMAP` projects school coverage onto ZIP Code
 Tabulation Areas using the same workflow as that for projecting coverage
-at the Census Block Group level.
+at the census block group level.

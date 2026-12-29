@@ -56,7 +56,7 @@ across spatial organizations and scales.
   `usethis::use_data(..., overwrite = TRUE, compress = "xz")`.
 - **No real-world identifiers**: Example data must not depend on, or be
   traceable to, real facilities or individuals. Real public geometries
-  (e.g. Census Block Groups) are acceptable when relabeled; place point
+  (e.g. census block groups) are acceptable when relabeled; place point
   sources (e.g. schools) synthetically. `data-raw/` scripts must not
   read from paths on a developer’s machine.
 - **Types**: Store spatial layers as plain `sf` data frames and tabular
@@ -180,8 +180,9 @@ across spatial organizations and scales.
   directly (“The following map shows…”).
 - **Plots & Dark Mode**: Vignette plots use a solid white background and
   black text: `knitr::opts_chunk$set(dev.args = list(bg = "white"))`,
-  `thematic::thematic_off()` when available, and a
-  `ggplot2::theme_set(...)` with white backgrounds.
+  [`thematic::thematic_off()`](https://rstudio.github.io/thematic/reference/thematic_on.html)
+  when available, and a `ggplot2::theme_set(...)` with white
+  backgrounds.
 - **Coordinate Limits**: Prefer `coord_cartesian()` / `coord_sf()`
   limits over scale limits, which drop out-of-range data.
 - **Dependencies**: Every package a vignette uses must be in
@@ -189,10 +190,11 @@ across spatial organizations and scales.
   `data(..., package = "imuMAP")`. Give every chunk a unique label.
 - **Mermaid Diagrams**: Track only `vignettes/figures/*.mmd`;
   `just diagrams` builds SVG and PDF. Embed with
-  `knitr::include_graphics("figures/<name>.svg")` and list the SVG under
-  `resource_files:`. `pkgdown/extra.css` inverts diagrams in dark mode.
-  Omit step numbers from box labels, place titles at the top of boxes,
-  and keep detail text close to title styling.
+  `render_diagram("<name>")` (defined in `vignettes/_shared/_setup.Rmd`)
+  and list the files under `resource_files:`. `pkgdown/extra.css`
+  inverts diagrams in dark mode. Omit step numbers from box labels,
+  place titles at the top of boxes, and keep detail text close to title
+  styling.
 - **Markdown Lists**: Precede lists with a blank line; use `-` for
   unordered and `1.` for ordered lists; indent sub-lists by 2 or 4
   spaces and align continuations with the item text. Avoid em-dashes in
@@ -202,7 +204,7 @@ across spatial organizations and scales.
 
 ## 6. Demos and Shared Non-API Helpers
 
-`imuMAP` has no `demo/` or `inst/helpers/` yet. When adding them, follow
+`imuMAP` has no `demo/` yet. For demos and `inst/helpers/`, follow
 `imuGAP`:
 
 - Use `demo/` for runnable examples needing `Suggests`-only packages or
@@ -212,11 +214,26 @@ across spatial organizations and scales.
   every package (including
   [`library(imuMAP)`](https://accidda.github.io/imuMAP/)), and verify
   with a `just demos` recipe, since `R CMD check` never runs demos.
+- Vignettes share setup through child documents:
+  `vignettes/_shared/_setup.Rmd` (chunk options, help links, the `fold`
+  chunk option) and `vignettes/_shared/_packages.Rmd` (packages and plot
+  settings). The `_shared/` directory keeps them from being checked as
+  vignettes, and the leading underscore keeps `pkgdown` from building
+  them as articles.
+- Write function names in vignettes as plain code spans (`` `fun()` ``
+  or `` `pkg::fun()` ``), which `downlit` links. Link to another
+  vignette with a relative Markdown link, `[text](<name>.html)`, which
+  works on the `pkgdown` site, in R’s help viewer, and on CRAN. Each
+  vignette sets `highlight_downlit: true` in its header.
+- Link to the list of all functions as `` [text](`r reference_index`) ``
+  (set in `_shared/_setup.Rmd`).
+- Fold plotting and other code that distracts from the workflow with
+  `fold = "Show plotting code"`.
 - Put code shared by demos and vignettes that is not API (e.g. plotting
   helpers) in `inst/helpers/<name>.R` and load it with
   `source(system.file("helpers", "<name>.R", package = "imuMAP", mustWork = TRUE))`.
-  Never use relative paths, and never put helpers in `vignettes/` or
-  `demo/`.
+  Never use relative paths, and never put helper scripts in `vignettes/`
+  or `demo/`.
 
 ------------------------------------------------------------------------
 

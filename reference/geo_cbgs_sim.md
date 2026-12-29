@@ -1,6 +1,6 @@
 # Simulated Census Block Group Boundaries
 
-Polygon geometries for 113 Census Block Groups (CBGs) across the three
+Polygon geometries for 113 census block groups (CBGs) across the three
 simulated counties (Scruggs, Simone, Watson). We use these as target
 spatial units when allocating coverage from schools.
 
@@ -10,7 +10,7 @@ An `sf` data frame with 113 features and 4 fields:
 
 - id:
 
-  12-digit Census Block Group GEOID.
+  12-digit census block group GEOID.
 
 - county:
 

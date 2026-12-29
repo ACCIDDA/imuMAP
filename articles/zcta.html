@@ -78,10 +78,10 @@
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
 <p>This vignette projects school-level kindergarten coverage onto ZIP
-Code Tabulation Areas (ZCTAs) instead of the Census Block Groups (CBGs)
-in <code><a href="../articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code>. ZCTAs are Census
+Code Tabulation Areas (ZCTAs) instead of the census block groups (CBGs)
+in the <a href="imuMAP.html">main vignette</a>. ZCTAs are Census
 Bureau-defined geographic areal representations of ZIP Codes that are
-built using Census tabulation blocks (i.e., polygon-based units). They
+built using census tabulation blocks (i.e., polygon-based units). They
 allow for the mapping and geographical analyses of the ZIP Codes dataset
 (where ZIP Codes are stored as one component of addresses tied to
 delivery points, resulting in a point-based dataset).</p>
@@ -89,28 +89,49 @@ delivery points, resulting in a point-based dataset).</p>
 that for CBGs: you describe the source and target places and
 populations, <code>imuMAP</code> checks that they fit together, and
 <code><a href="../reference/reproject.html">reproject()</a></code> spreads coverage from one onto the other.
-Details and context for each step are discussed in
-<code><a href="../articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code>. This vignette
-focuses on what changes when the target is a ZCTA.</p>
+Details and context for each step are discussed in the <a href="imuMAP.html">main vignette</a>. This vignette focuses on what
+changes when the target is a ZCTA.</p>
 <hr>
 </div>
 <div class="section level2">
 <h2 id="loading-packages-and-input-data">1. Loading Packages and Input Data<a class="anchor" aria-label="anchor" href="#loading-packages-and-input-data"></a>
 </h2>
-<div class="section level3">
-<h3 id="source-data">Source data<a class="anchor" aria-label="anchor" href="#source-data"></a>
-</h3>
-<p>As in <code><a href="../articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code>, we load in
-the source data from <code>imuMAP</code> and the <code>imuGAP</code>
-example predicted coverage.</p>
-<details><summary>
-Show source data code
-</summary><div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<p>We begin by loading the packages and settings that the whole vignette
+uses:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuMAP/">imuMAP</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuGAP/" class="external-link">imuGAP</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></code></pre></div>
+<details><summary>
+Show shared plot settings
+</summary><div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/get_theme.html" class="external-link">theme_set</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span></span>
+<span>      plot.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span>,</span>
+<span>      panel.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span>
+<span>    <span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_schools_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<span><span class="co"># a diverging palette for coverage, centred on 95%</span></span>
+<span><span class="va">piyg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  <span class="st">"#276419"</span>, <span class="st">"#4d9221"</span>, <span class="st">"#7fbc41"</span>, <span class="st">"#b8e186"</span>, <span class="st">"#e3efb4"</span>, <span class="st">"#fbefbe"</span>,</span>
+<span>  <span class="st">"#f9d3df"</span>, <span class="st">"#f1b6da"</span>, <span class="st">"#de77ae"</span>, <span class="st">"#c51b7d"</span>, <span class="st">"#8e0152"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fl">0.95</span></span>
+<span><span class="va">cov_breaks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span></span>
+<span><span class="va">squish_all</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+</details><div class="section level3">
+<h3 id="source-data">Source data<a class="anchor" aria-label="anchor" href="#source-data"></a>
+</h3>
+<p>As in the <a href="imuMAP.html">main vignette</a>, we load in the
+source data from <code>imuMAP</code> and the <code>imuGAP</code> example
+predicted coverage.</p>
+<details><summary>
+Show source data code
+</summary><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_schools_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"fit_sim"</span>, <span class="st">"locations_sim"</span>, <span class="st">"populations_sim"</span>, package <span class="op">=</span> <span class="st">"imuGAP"</span><span class="op">)</span></span>
 <span><span class="va">locs</span> <span class="op">&lt;-</span> <span class="fu">imuGAP</span><span class="fu">::</span><span class="fu"><a href="https://accidda.github.io/imuGAP/reference/canonicalize.html" class="external-link">canonicalize_locations</a></span><span class="op">(</span><span class="va">locations_sim</span><span class="op">)</span></span>
 <span></span>
@@ -130,7 +151,7 @@ Show source data code
 <span><span class="op">)</span></span>
 <span><span class="va">pred_sum</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_sim</span>, target <span class="op">=</span> <span class="va">target_sim</span>, posterior_size <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Elapsed Time: 0.012 seconds (Generated Quantities)</span></span>
+<span><span class="co">#&gt;  Elapsed Time: 0.007 seconds (Generated Quantities)</span></span>
 <span></span>
 <span><span class="va">schools_sim</span> <span class="op">&lt;-</span> <span class="va">pred_sum</span><span class="op">[</span></span>
 <span>  <span class="va">loc_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">geo_schools_sim</span><span class="op">$</span><span class="va">id</span> <span class="op">&amp;</span> <span class="va">dose</span> <span class="op">==</span> <span class="fl">1</span>,</span>
@@ -158,7 +179,7 @@ interest, so the ZCTAs cover the counties completely, and assigned each
 ZCTA to whichever of the three counties holds the largest share of its
 land. The script <code>data-raw/zctas_data.R</code> in the package
 source shows the full construction; the core steps are as follows:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://walker-data.com/tidycensus/" class="external-link">tidycensus</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Land area each ZCTA shares with each county</span></span>
@@ -194,7 +215,7 @@ source shows the full construction; the core steps are as follows:</p>
 <span><span class="va">zctas</span> <span class="op">&lt;-</span> <span class="fu">tigris</span><span class="fu">::</span><span class="fu">zctas</span><span class="op">(</span>cb <span class="op">=</span> <span class="cn">TRUE</span>, year <span class="op">=</span> <span class="fl">2020</span><span class="op">)</span></span></code></pre></div>
 <p>For this vignette, you can load both data sets directly from the
 package:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_zctas_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">populations_zctas_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span>
 <span></span>
@@ -211,18 +232,10 @@ package:</p>
 the modeled coverage of its assigned county, and the circles show the
 modeled coverage at each school. The black lines mark the county
 boundaries:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/get_theme.html" class="external-link">theme_set</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span></span>
-<span>      plot.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span>,</span>
-<span>      panel.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span>
-<span>    <span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># County outlines, dissolved from the CBGs, which nest within counties</span></span>
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># County outlines, dissolved from the CBGs, which nest within counties</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_cbgs_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span>
 <span><span class="va">county_shapes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html" class="external-link">st_geometry</a></span><span class="op">(</span><span class="va">geo_cbgs_sim</span><span class="op">)</span>, <span class="va">geo_cbgs_sim</span><span class="op">$</span><span class="va">county</span><span class="op">)</span></span>
 <span><span class="va">counties_sf</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/sf.html" class="external-link">st_sf</a></span><span class="op">(</span></span>
@@ -234,17 +247,9 @@ boundaries:</p>
 <span><span class="va">zcta_county_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_zctas_sim</span>, <span class="va">county_sim</span>, by.x <span class="op">=</span> <span class="st">"county"</span>, by.y <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span><span class="va">schools_geom</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_schools_sim</span>, <span class="va">schools_sim</span>, by <span class="op">=</span> <span class="st">"id"</span>, all.x <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">piyg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"#276419"</span>, <span class="st">"#4d9221"</span>, <span class="st">"#7fbc41"</span>, <span class="st">"#b8e186"</span>, <span class="st">"#e3efb4"</span>, <span class="st">"#fbefbe"</span>,</span>
-<span>  <span class="st">"#f9d3df"</span>, <span class="st">"#f1b6da"</span>, <span class="st">"#de77ae"</span>, <span class="st">"#c51b7d"</span>, <span class="st">"#8e0152"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
 <span><span class="co"># Mirror the lowest coverage around 95% on the logit scale, so cream marks 95%</span></span>
 <span><span class="va">lo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">county_sim</span><span class="op">$</span><span class="va">coverage</span>, <span class="va">schools_geom</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fl">0.95</span></span>
 <span><span class="va">hi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">mid</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">lo</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">cov_breaks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span></span>
-<span><span class="va">squish_all</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">scale_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_gradient.html" class="external-link">scale_fill_gradientn</a></span><span class="op">(</span></span>
 <span>  colours <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rev.html" class="external-link">rev</a></span><span class="op">(</span><span class="va">piyg</span><span class="op">)</span>,</span>
@@ -266,7 +271,7 @@ boundaries:</p>
 <span>  <span class="co">#   shape = 21, size = 4, color = "black", stroke = 0.8</span></span>
 <span>  <span class="co"># ) +</span></span>
 <span>  <span class="va">scale_cov</span></span></code></pre></div>
-<div class="figure">
+</details><div class="figure">
 <img src="zcta_files/figure-html/zcta_map_selection-1.png" class="r-plt" alt="ZCTAs filled with the modeled coverage of their assigned county, with county boundaries in black and school coverage in the circles." width="672"><p class="caption">
 ZCTAs filled with the modeled coverage of their assigned county, with
 county boundaries in black and school coverage in the circles.
@@ -287,7 +292,9 @@ same population.</p>
 geographies. The CBGs nest within the counties and stop at their
 boundaries, while the ZCTAs are larger and several extend well past
 them:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span></span>
 <span>    data <span class="op">=</span> <span class="va">geo_cbgs_sim</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"CBG"</span>, linetype <span class="op">=</span> <span class="st">"CBG"</span><span class="op">)</span>,</span>
@@ -311,7 +318,7 @@ them:</p>
 <span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>CBG <span class="op">=</span> <span class="st">"solid"</span>, ZCTA <span class="op">=</span> <span class="st">"dashed"</span>, County <span class="op">=</span> <span class="st">"solid"</span><span class="op">)</span>,</span>
 <span>    breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"County"</span>, <span class="st">"ZCTA"</span>, <span class="st">"CBG"</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span></code></pre></div>
-<div class="figure">
+</details><div class="figure">
 <img src="zcta_files/figure-html/zcta_map_reach-1.png" class="r-plt" alt="Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with county boundaries in black." width="672"><p class="caption">
 Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with
 county boundaries in black.
@@ -330,7 +337,7 @@ county boundaries in black.
 <code><a href="../reference/canonicalize_geography.html">canonicalize_geography()</a></code> warns that later steps split each
 one into its polygons and divide its population between them by
 area:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">geo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_geography.html">canonicalize_geography</a></span><span class="op">(</span>source <span class="op">=</span> <span class="va">geo_schools_sim</span>, target <span class="op">=</span> <span class="va">geo_zctas_sim</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: 3 target feature(s) have more than one polygon part: '28721', '28742',</span></span>
 <span><span class="co">#&gt; '28772'; later steps split each into its polygons and divide its population</span></span>
@@ -368,10 +375,10 @@ area:</p>
 <h2 id="institutional-eligibility">3. Institutional Eligibility<a class="anchor" aria-label="anchor" href="#institutional-eligibility"></a>
 </h2>
 <p>We use the exact same eligibility rules as for the CBG projections
-(<code><a href="../articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code>). Public schools
-draw only from ZCTAs assigned to their own county and private and
-charter schools draw from ZCTAs within 40 km.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+(<a href="imuMAP.html">main vignette</a>). Public schools draw only from
+ZCTAs assigned to their own county and private and charter schools draw
+from ZCTAs within 40 km.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rule_pub</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/eligibility_rule.html">eligibility_rule</a></span><span class="op">(</span></span>
 <span>  source_filter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>school_type <span class="op">=</span> <span class="st">"Public"</span><span class="op">)</span>,</span>
 <span>  match_cols    <span class="op">=</span> <span class="st">"county"</span></span>
@@ -387,7 +394,7 @@ charter schools draw from ZCTAs within 40 km.</p>
 </h2>
 <p>We project the modeled school coverage onto the ZCTAs, using the same
 distance decay and allocation options as for the CBG projections.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">alloc_options</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imumap_options.html">imumap_options</a></span><span class="op">(</span></span>
 <span>  kernel_options <span class="op">=</span> <span class="fu"><a href="../reference/kernel_options.html">kernel_options</a></span><span class="op">(</span>kernel <span class="op">=</span> <span class="st">"power"</span>, params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>power <span class="op">=</span> <span class="fl">2.0</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  eligibility <span class="op">=</span> <span class="fu"><a href="../reference/eligibility_rules.html">eligibility_rules</a></span><span class="op">(</span><span class="va">rule_pub</span>, <span class="va">rule_priv</span><span class="op">)</span></span>
@@ -414,7 +421,9 @@ distance decay and allocation options as for the CBG projections.</p>
 </h3>
 <p>The following map shows projected kindergarten coverage by ZCTA, with
 school coverage in the circles.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">zcta_map</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_zctas_sim</span>, <span class="va">zcta_modeled</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Rescale to include the projected ZCTA coverage, mirrored around 95% as above</span></span>
@@ -438,7 +447,7 @@ school coverage in the circles.</p>
 <span>    shape <span class="op">=</span> <span class="fl">21</span>, size <span class="op">=</span> <span class="fl">4</span>, color <span class="op">=</span> <span class="st">"black"</span>, stroke <span class="op">=</span> <span class="fl">0.8</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="va">scale_cov</span></span></code></pre></div>
-<div class="figure">
+</details><div class="figure">
 <img src="zcta_files/figure-html/zcta_map_coverage-1.png" class="r-plt" alt="Projected kindergarten coverage by ZCTA, with school coverage in the circles." width="672"><p class="caption">
 Projected kindergarten coverage by ZCTA, with school coverage in the
 circles.
@@ -451,7 +460,9 @@ circles.
 <p>The following map provides an alternative representation of the
 results, showing the projected number of unvaccinated kindergarten-age
 children in each ZCTA with school coverage depicted by the circles:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">zcta_kids</span> <span class="op">&lt;-</span> <span class="va">zcta_modeled</span><span class="op">[</span>, <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, unvaccinated <span class="op">=</span> <span class="va">population</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">coverage</span><span class="op">)</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">zcta_map</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_zctas_sim</span>, <span class="va">zcta_kids</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span></span>
@@ -482,7 +493,7 @@ children in each ZCTA with school coverage depicted by the circles:</p>
 <span>  <span class="va">scale_unvax</span> <span class="op">+</span></span>
 <span>  <span class="va">scale_school_cov</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.box <span class="op">=</span> <span class="st">"horizontal"</span><span class="op">)</span></span></code></pre></div>
-<div class="figure">
+</details><div class="figure">
 <img src="zcta_files/figure-html/zcta_map_unvaccinated-1.png" class="r-plt" alt="Projected number of unvaccinated kindergarten-age children by ZCTA, with school coverage in the circles." width="672"><p class="caption">
 Projected number of unvaccinated kindergarten-age children by ZCTA, with
 school coverage in the circles.
@@ -497,7 +508,7 @@ school facilities in isolation.</p>
 </h3>
 <p>We can also compare the empirical distribution of coverage across
 ZCTAs with the distribution at the originating school facilities:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Summary statistics</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">schools_k</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
@@ -511,11 +522,9 @@ ZCTAs with the distribution at the originating school facilities:</p>
 <div class="section level2">
 <h2 id="comparing-census-block-groups-cbgs-and-zctas-projections">6. Comparing Census Block Groups (CBGs) and ZCTAs projections<a class="anchor" aria-label="anchor" href="#comparing-census-block-groups-cbgs-and-zctas-projections"></a>
 </h2>
-<p>We project the same school coverage onto the CBGs from
-<code><a href="../articles/imuMAP.html">vignette("imuMAP", package = "imuMAP")</a></code>, using the same
-eligibility rules and allocation options, and map both results on one
-color scale:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<p>We project the same school coverage onto the CBGs from the <a href="imuMAP.html">main vignette</a>, using the same eligibility rules
+and allocation options, and map both results on one color scale:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">populations_cbgs_sim</span>, package <span class="op">=</span> <span class="st">"imuMAP"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">geo_cbg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_geography.html">canonicalize_geography</a></span><span class="op">(</span>source <span class="op">=</span> <span class="va">geo_schools_sim</span>, target <span class="op">=</span> <span class="va">geo_cbgs_sim</span><span class="op">)</span></span>
@@ -532,9 +541,11 @@ color scale:</p>
 <span>  geography <span class="op">=</span> <span class="va">geo_cbg</span>,</span>
 <span>  demography <span class="op">=</span> <span class="va">demo_cbg</span>,</span>
 <span>  options <span class="op">=</span> <span class="va">alloc_options</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">as_layer</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">polygons</span>, <span class="va">coverage</span>, <span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">as_layer</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">polygons</span>, <span class="va">coverage</span>, <span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">layer</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">polygons</span><span class="op">[</span>, <span class="st">"id"</span><span class="op">]</span>, <span class="va">coverage</span><span class="op">[</span>, <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">coverage</span><span class="op">)</span><span class="op">]</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span>  <span class="va">layer</span><span class="op">$</span><span class="va">target</span> <span class="op">&lt;-</span> <span class="va">label</span></span>
 <span>  <span class="va">layer</span></span>
@@ -573,15 +584,15 @@ color scale:</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="op">~</span><span class="va">target</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="va">scale_compare</span></span></code></pre></div>
-<div class="figure">
-<img src="zcta_files/figure-html/zcta_cbg_compare-1.png" class="r-plt" alt="Projected kindergarten coverage by Census Block Group (top) and ZCTA (bottom), with school coverage in the circles." width="672"><p class="caption">
-Projected kindergarten coverage by Census Block Group (top) and ZCTA
+</details><div class="figure">
+<img src="zcta_files/figure-html/zcta_cbg_compare-1.png" class="r-plt" alt="Projected kindergarten coverage by census block group (top) and ZCTA (bottom), with school coverage in the circles." width="672"><p class="caption">
+Projected kindergarten coverage by census block group (top) and ZCTA
 (bottom), with school coverage in the circles.
 </p>
 </div>
 <p>The following summary compares the spread of projected coverage at
 the two scales:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
 <span>  cbg <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">cbg_modeled</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span>,</span>
 <span>  zcta <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">zcta_modeled</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span></span>
@@ -596,7 +607,7 @@ the two scales:</p>
 </h2>
 <p>This vignette shows how <code>imuMAP</code> projects school coverage
 onto ZIP Code Tabulation Areas using the same workflow as that for
-projecting coverage at the Census Block Group level.</p>
+projecting coverage at the census block group level.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

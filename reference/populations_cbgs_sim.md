@@ -1,6 +1,6 @@
 # Simulated Child Populations by Census Block Group and Age Band
 
-Child population counts for each Census Block Group in
+Child population counts for each census block group in
 [geo_cbgs_sim](https://accidda.github.io/imuMAP/reference/geo_cbgs_sim.md),
 split into age bands from birth through age 17 so examples can work with
 mixed-age populations.
@@ -12,7 +12,7 @@ fields:
 
 - id:
 
-  Census Block Group GEOID, matching `geo_cbgs_sim$id`.
+  census block group GEOID, matching `geo_cbgs_sim$id`.
 
 - county:
 

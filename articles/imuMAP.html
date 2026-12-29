@@ -77,17 +77,17 @@
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<p>The vaccination coverage data you have likely does not match the
-geography you need. Tools like <a href="https://accidda.github.io/imuGAP" class="external-link"><code>imuGAP</code></a> can make
-a unified story out of disparate data like schools versus county versus
-state-wide surveillance streams, but the relevant response work might
-best target a different map entirely, like zip codes or census block
-groups.</p>
+<p>Public health organizations often face issues where they have data
+relevant to a decision they face, but those data don’t match their
+specific needs. For example, you might collect vaccination uptake via
+school enrollment but need to plan catch-up campaigns around a different
+geography, like census blocks.</p>
 <p><code>imuMAP</code> (<em>Immunity: Mapping, Aggregation, and
 Projection</em>) addresses this mismatch. Provide the source coverage
-you have, by its natural where and who, as well the target geography and
-population groups you want. <code>imuMAP</code> reprojects coverage from
-your source to target. With <code>imuMAP</code> you can:</p>
+you have, by its natural where and who, then the target geography and
+population groups you want, and <code>imuMAP</code> will take care of
+reprojecting your source data into your target perspective. With
+<code>imuMAP</code> you can:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong>Re-project coverage onto compatible geography.</strong> For
@@ -102,13 +102,16 @@ travel to private schools).</li>
 <strong>Weight by who lives where.</strong> Allocation respects the
 density data you provide.</li>
 </ol>
-<p>This vignette walks through an end-to-end re-projection, from
-school-level <code>imuGAP</code> estimates to a coverage map of census
-block groups. The example uses synthetic school locations and real
-census geometry, so you can run every step. We designed
-<code>imuMAP</code> to consume <code>imuGAP</code> outputs directly,
-however the functions accept coverage from any source once you shape
-inputs as described below.</p>
+<p>This guide walks through an end-to-end re-projection, from
+school-based, grade-level coverage to census block groups by 5 year age
+bands. In a separate <a href="zcta.html">companion guide</a>, we
+demonstrate doing the re-projection to zip-code based populations. This
+example uses synthetic school locations and data from the <a href="https://accidda.github.io/imuGAP" class="external-link"><code>imuGAP</code></a> package
+and real census geography, so you can run every step. The
+<code>imuGAP</code> package solves a distinct vaccination data problem
+(when you have a bunch of different, patchy data streams you want to
+integrate into a unified standard view), but <code>imuMAP</code> can
+consume any source data that matches the schema described below.</p>
 <hr>
 </div>
 <div class="section level2">
@@ -116,56 +119,121 @@ inputs as described below.</p>
 </h2>
 <p><code>imuMAP</code> transforms coverage estimates from the places and
 populations they were measured or estimated for, such as schools, onto
-desired targets, such as Census Block Groups. In the typical
+desired targets, such as census block groups. In the typical
 <code>imuMAP</code> workflow, you describe both sets of places and
 population breakdowns in them, <code>imuMAP</code> verifies those fit
-together, and you then choose how to spread coverage from one onto the
-other.</p>
-<p>The source and target must be compatible ways to represent the same
-notional population in the same space. For example, a collection of
-point populations in one year increments (e.g. grades in schools) versus
-a collection of areal populations in age bands (e.g. census block groups
-by 5 year spans).</p>
-<p>The <code>[reproject()]</code> step handles these checks
-automatically, but you can check directly yourself using the
-<code>[canonicalize_*()]</code> functions. In addition to the input and
-output geography and demography specifications, you can provide
-allocation rules via <code>[imumap_options()]</code>. The allocation
-rules let you provide additional information, like school district
-boundaries or travel distance weighting, to govern allocation from the
-source to the target.</p>
-<p>Given the input, output, and allocation specifications,
-<code>imuMAP</code> weights the connections between the source and
-target arrangements, then iteratively allocates the population from the
-source to the target.</p>
-<p>You can think of the <code>imuMAP</code> workflow a few distinct
-stages:</p>
-<ul>
-<li>data transformation: <code>[canonicalize_geography()]</code>, and
-then <code>[canonicalize_demography()]</code>
+together, and you can optionally provide other constraints on how to
+allocate from one onto the other. You can think of the
+<code>imuMAP</code> workflow as a few distinct stages:</p>
+<ol style="list-style-type: decimal">
+<li>data transformation: <code><a href="../reference/canonicalize_geography.html">canonicalize_geography()</a></code>, and then
+<code><a href="../reference/canonicalize_demography.html">canonicalize_demography()</a></code>
 </li>
-<li>setting up allocation model: <code>[imumap_options()]</code>
+<li>setting up allocation model: <code><a href="../reference/imumap_options.html">imumap_options()</a></code>
 </li>
 <li>and finally calculating the coverage values for the target:
-<code>[reproject()]</code>
+<code><a href="../reference/reproject.html">reproject()</a></code>
 </li>
-</ul>
+</ol>
 <div class="figure" style="text-align: center">
 <img src="figures/workflow.svg" class="r-plt" alt="imuMAP spatial allocation pipeline architecture." width="100%"><p class="caption">
 imuMAP spatial allocation pipeline architecture.
 </p>
 </div>
+<div class="section level3">
+<h3 id="transformation">Transformation<a class="anchor" aria-label="anchor" href="#transformation"></a>
+</h3>
+<p>You can skip manually doing the first step, as canonicalization will
+occur automatically within <code><a href="../reference/reproject.html">reproject()</a></code>. However, we
+recommend you do this step when initially setting up an analysis or
+troubleshooting. This canonicalization step performs several
+compatibility checks and otherwise prepares the data for the
+reallocation step, and you can inspect the intermediate products if you
+do the step yourself.</p>
+<p>The source and target must be compatible ways to represent the same
+notional population in the same space. For example, a collection of
+point populations in one-year increments (e.g. grades in schools) versus
+a collection of areal populations in age bands (e.g. census block groups
+by 5-year spans). In general, the <em>target geography</em> must enclose
+the <em>source geography</em> (e.g. all of the schools must be contained
+in the provided census block groups) and the <em>source demography</em>
+must enclose the <em>target demography</em>. The canonicalization steps
+also ensure other data requirements, like consistent, continuous
+age-bands within an input, matching geographic and demographic IDs,
+among other constraints; see the <a href="../reference/index.html">function reference</a> for details.</p>
+</div>
+<div class="section level3">
+<h3 id="allocation-rules">Allocation Rules<a class="anchor" aria-label="anchor" href="#allocation-rules"></a>
+</h3>
+<p>The second step is also optional, though we expect you will want to
+provide some allocation rules via <code><a href="../reference/imumap_options.html">imumap_options()</a></code>. By
+default, <code><a href="../reference/reproject.html">reproject()</a></code> weights each target by its population
+and by its distance from the source (a gravity kernel), with no
+eligibility limits. The allocation rules let you set constraints, like
+school district boundaries or straight-line distance weighting, to
+govern allocation from the source to the target.</p>
+</div>
+<div class="section level3">
+<h3 id="re-projection">Re-Projection<a class="anchor" aria-label="anchor" href="#re-projection"></a>
+</h3>
+<p>Given the input, output, and allocation specifications,
+<code><a href="../reference/reproject.html">reproject()</a></code> will calculate connections between the source
+and target arrangements, subject to the allocation constraints, then
+compute the coverage result for the target population arrangement. If
+you imagine the setup as source geography
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+demography
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+coverage equals target geography
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+demography
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>×</mi><annotation encoding="application/x-tex">\times</annotation></semantics></math>
+coverage, <code><a href="../reference/reproject.html">reproject()</a></code> takes in all of the elements except
+target coverage, uses them to solve for that missing coverage, and then
+emits the target demography object with coverage values attached (now
+mirroring the input source demography object). A target that no source
+reaches gets <code>NA</code> coverage, which is deliberately distinct
+from 0 coverage: <code>NA</code> means there is no information, while 0
+means that no one is vaccinated.</p>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="loading-packages-and-input-data">1. Loading Packages and Input Data<a class="anchor" aria-label="anchor" href="#loading-packages-and-input-data"></a>
 </h2>
 <p>In this vignette, we will walk through an example application to
-project vaccination coverage from school-level to Census Block Groups
-(CBG)-level. However, as described above, this process can be
-implemented for re-projection on to any spatial scale for any
-point-level surveillance data of interest.</p>
-<div class="section level3">
+project vaccination coverage from school-level to census block groups
+(CBGs). However, as described above, this process can be implemented for
+re-projection on to any spatial scale for any point-level surveillance
+data of interest.</p>
+<p>We begin by loading the packages and settings that the whole vignette
+uses. The coverage estimates come from the example model fit in
+<code>imuGAP</code>, so to run the vignette step by step you need
+<code>imuGAP</code> installed as well:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuMAP/">imuMAP</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuGAP/" class="external-link">imuGAP</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span></code></pre></div>
+<details><summary>
+Show shared plot settings
+</summary><div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/get_theme.html" class="external-link">theme_set</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span></span>
+<span>      plot.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span>,</span>
+<span>      panel.background <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_rect</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="st">"white"</span>, colour <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span>
+<span>    <span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># a diverging palette for coverage, centred on 95%</span></span>
+<span><span class="va">piyg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  <span class="st">"#276419"</span>, <span class="st">"#4d9221"</span>, <span class="st">"#7fbc41"</span>, <span class="st">"#b8e186"</span>, <span class="st">"#e3efb4"</span>, <span class="st">"#fbefbe"</span>,</span>
+<span>  <span class="st">"#f9d3df"</span>, <span class="st">"#f1b6da"</span>, <span class="st">"#de77ae"</span>, <span class="st">"#c51b7d"</span>, <span class="st">"#8e0152"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fl">0.95</span></span>
+<span><span class="va">cov_breaks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span></span>
+<span><span class="va">squish_all</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+</details><div class="section level3">
 <h3 id="source-data">Source data<a class="anchor" aria-label="anchor" href="#source-data"></a>
 </h3>
 <p>The source datasets should include the surveillance data along and
@@ -178,16 +246,9 @@ and consider a data set of 24 school point locations
 (<code>Public</code>, <code>Private</code>, <code>Charter</code>) and
 home county (<code>Scruggs</code>, <code>Simone</code>,
 <code>Watson</code>).</p>
-<p>We begin by loading <code>imuMAP</code> and <code>imuGAP</code>. The
-coverage estimates come from the example model fit in
-<code>imuGAP</code>, so to run the vignette step by step you need
-<code>imuGAP</code> installed as well:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuMAP/">imuMAP</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://accidda.github.io/imuGAP/" class="external-link">imuGAP</a></span><span class="op">)</span></span></code></pre></div>
 <p>We then load the simulated school locations from
 <code>imuMAP</code>:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_schools_sim</span><span class="op">)</span></span></code></pre></div>
 <p><code>imuGAP</code> ships an example model fit, <code>fit_sim</code>,
 rather than its predictions, because predicting from a fit takes under a
@@ -195,10 +256,10 @@ second. We predict coverage “now” at every location for the age band the
 Census population data use, ages 5 to 9, and both doses, at the latest
 time the fit covers every age in the band. <code>imuGAP</code> predicts
 coverage for an age range by mixing its single ages, weighted equally by
-default. <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> uses the last 100 posterior draws and
-warns that it does not check whether so few draws are adequate; we
-silence that warning here.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+default. <code><a href="https://accidda.github.io/imuGAP/reference/predict.imugap_fit.html" class="external-link">imuGAP::predict.imugap_fit()</a></code> uses the last 100
+posterior draws and warns that it does not check whether so few draws
+are adequate; we silence that warning here.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"fit_sim"</span>, <span class="st">"locations_sim"</span>, <span class="st">"populations_sim"</span>, package <span class="op">=</span> <span class="st">"imuGAP"</span><span class="op">)</span></span>
 <span><span class="va">locs</span> <span class="op">&lt;-</span> <span class="fu">imuGAP</span><span class="fu">::</span><span class="fu"><a href="https://accidda.github.io/imuGAP/reference/canonicalize.html" class="external-link">canonicalize_locations</a></span><span class="op">(</span><span class="va">locations_sim</span><span class="op">)</span></span>
 <span></span>
@@ -222,10 +283,10 @@ silence that warning here.</p>
 <span></span>
 <span><span class="va">predict_sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_sim</span>, target <span class="op">=</span> <span class="va">target_sim</span>, posterior_size <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Elapsed Time: 0.012 seconds (Generated Quantities)</span></span></code></pre></div>
+<span><span class="co">#&gt;  Elapsed Time: 0.006 seconds (Generated Quantities)</span></span></code></pre></div>
 <p>From these predictions, we extract the median first-dose coverage
 estimates for children aged 5 to 9 at each school and county:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pred_sum</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">predict_sim</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># extract median school coverage</span></span>
@@ -257,7 +318,7 @@ Community Survey data for three western North Carolina counties and
 relabeled the counties with the simulated <code>imuGAP</code> county
 names. The script <code>data-raw/cbgs_data.R</code> in the package
 source shows the full construction; the core query looks like this:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://walker-data.com/tidycensus/" class="external-link">tidycensus</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">acs</span> <span class="op">&lt;-</span> <span class="fu">get_acs</span><span class="op">(</span></span>
@@ -271,7 +332,7 @@ source shows the full construction; the core query looks like this:</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>For this vignette, you can load these datasets directly from the
 package:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">geo_cbgs_sim</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">populations_cbgs_sim</span><span class="op">)</span></span>
 <span></span>
@@ -290,11 +351,10 @@ package:</p>
 </h3>
 <p>The simulated school and county coverage data (i.e., the source data)
 can be visualized as given below:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://scales.r-lib.org" class="external-link">scales</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Dissolve inner CBG borders into county outlines, then add county coverage</span></span>
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Dissolve inner CBG borders into county outlines, then add county coverage</span></span>
 <span><span class="va">county_shapes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html" class="external-link">st_geometry</a></span><span class="op">(</span><span class="va">geo_cbgs_sim</span><span class="op">)</span>, <span class="va">geo_cbgs_sim</span><span class="op">$</span><span class="va">county</span><span class="op">)</span></span>
 <span><span class="va">counties_sf</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/sf.html" class="external-link">st_sf</a></span><span class="op">(</span></span>
 <span>  county <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">county_shapes</span><span class="op">)</span>,</span>
@@ -305,21 +365,15 @@ can be visualized as given below:</p>
 <span><span class="co"># Join school coverage onto the school locations</span></span>
 <span><span class="va">schools_geom</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_schools_sim</span>, <span class="va">schools_sim</span>, by <span class="op">=</span> <span class="st">"id"</span>, all.x <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">piyg</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  <span class="st">"#276419"</span>, <span class="st">"#4d9221"</span>, <span class="st">"#7fbc41"</span>, <span class="st">"#b8e186"</span>, <span class="st">"#e3efb4"</span>, <span class="st">"#fbefbe"</span>,</span>
-<span>  <span class="st">"#f9d3df"</span>, <span class="st">"#f1b6da"</span>, <span class="st">"#de77ae"</span>, <span class="st">"#c51b7d"</span>, <span class="st">"#8e0152"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
 <span><span class="va">all_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">counties_sf</span><span class="op">$</span><span class="va">coverage</span>, <span class="va">schools_geom</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span></span>
 <span><span class="va">lo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">all_cov</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fl">0.95</span></span>
 <span><span class="va">hi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">mid</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">lo</span><span class="op">)</span><span class="op">)</span> <span class="co"># mirror of lo around 95% on the logit scale</span></span>
 <span></span>
 <span><span class="va">scale_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_gradient.html" class="external-link">scale_fill_gradientn</a></span><span class="op">(</span></span>
 <span>  colours <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rev.html" class="external-link">rev</a></span><span class="op">(</span><span class="va">piyg</span><span class="op">)</span>, <span class="co"># cream lands at 95% automatically</span></span>
 <span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lo</span>, <span class="va">hi</span><span class="op">)</span>, trans <span class="op">=</span> <span class="st">"logit"</span>,</span>
-<span>  oob <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
-<span>  breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span>,</span>
+<span>  oob <span class="op">=</span> <span class="va">squish_all</span>,</span>
+<span>  breaks <span class="op">=</span> <span class="va">cov_breaks</span>,</span>
 <span>  labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_percent.html" class="external-link">label_percent</a></span><span class="op">(</span>accuracy <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"Coverage"</span>,</span>
 <span>  guide <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_colourbar.html" class="external-link">guide_colourbar</a></span><span class="op">(</span>barheight <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit</a></span><span class="op">(</span><span class="fl">7</span>, <span class="st">"cm"</span><span class="op">)</span>, nbin <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
@@ -339,6 +393,7 @@ can be visualized as given below:</p>
 <span>    shape <span class="op">=</span> <span class="fl">21</span>, size <span class="op">=</span> <span class="fl">4</span>, color <span class="op">=</span> <span class="st">"black"</span>, stroke <span class="op">=</span> <span class="fl">0.8</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+</details>
 </div>
 </div>
 <div class="section level2">
@@ -360,12 +415,12 @@ geography are dropped with a message. <code><a href="../reference/reproject.html
 either these canonical objects or plain
 <code>list(source = , target = )</code> inputs, which it canonicalizes
 itself.</p>
-<p>The Census Block Groups in <code>geo_cbgs_sim</code> use the North
+<p>The census block groups in <code>geo_cbgs_sim</code> use the North
 Carolina State Plane coordinate system (EPSG:32119), which measures
 distances in metres. The schools use longitude and latitude (WGS 84), so
 <code><a href="../reference/canonicalize_geography.html">canonicalize_geography()</a></code> moves them into the block groups’
 coordinate system:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Canonicalize spatial objects: verifies schemas and harmonizes CRS;</span></span>
 <span><span class="co"># the source moves into the target's CRS</span></span>
 <span><span class="va">geo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_geography.html">canonicalize_geography</a></span><span class="op">(</span>source <span class="op">=</span> <span class="va">geo_schools_sim</span>, target <span class="op">=</span> <span class="va">geo_cbgs_sim</span><span class="op">)</span></span>
@@ -399,7 +454,7 @@ coordinate system:</p>
 to 9 with its enrollment, and each CBG with its population in the same
 age band. We only have kindergarten enrollment for the schools, so we
 use it as a measure of each school’s relative size:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Kindergarten enrollment per school, from the latest observed cohort - we use</span></span>
 <span><span class="co"># simulated observed data to get the enrollment size</span></span>
 <span><span class="va">school_enrollment</span> <span class="op">&lt;-</span> <span class="fu">imuGAP</span><span class="fu">::</span><span class="va"><a href="https://accidda.github.io/imuGAP/reference/observations_sim.html" class="external-link">observations_sim</a></span><span class="op">[</span></span>
@@ -443,7 +498,7 @@ to reside within the school’s local school district / home county
 from across county boundaries up to a maximum commuting threshold (e.g.,
 40 km).</li>
 </ol>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Rule 1: Public schools restricted to CBGs within the same county</span></span>
 <span><span class="va">rule_pub</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/eligibility_rule.html">eligibility_rule</a></span><span class="op">(</span></span>
 <span>  source_filter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>school_type <span class="op">=</span> <span class="st">"Public"</span><span class="op">)</span>,</span>
@@ -460,7 +515,7 @@ from across county boundaries up to a maximum commuting threshold (e.g.,
 <div class="section level2">
 <h2 id="distance-decay-and-allocation-rules">4. Distance Decay and Allocation Rules<a class="anchor" aria-label="anchor" href="#distance-decay-and-allocation-rules"></a>
 </h2>
-<p>We model the probability that a child in a Census Block Group attends
+<p>We model the probability that a child in a census block group attends
 a given school with a distance-decay kernel weighted by the destination
 CBG’s population. <code><a href="../reference/reproject.html">reproject()</a></code> measures the distance from
 each school to each CBG centroid, in the metric CRS that
@@ -470,7 +525,7 @@ any pair the eligibility rules exclude.</p>
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>∝</mo><msubsup><mi>d</mi><mrow><mi>i</mi><mi>j</mi></mrow><mrow><mi>−</mi><mi>β</mi></mrow></msubsup></mrow><annotation encoding="application/x-tex">w_{ij} \propto d_{ij}^{-\beta}</annotation></semantics></math>)
 and collect it with the eligibility rules in
 <code><a href="../reference/imumap_options.html">imumap_options()</a></code>:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">alloc_options</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imumap_options.html">imumap_options</a></span><span class="op">(</span></span>
 <span>  kernel_options <span class="op">=</span> <span class="fu"><a href="../reference/kernel_options.html">kernel_options</a></span><span class="op">(</span>kernel <span class="op">=</span> <span class="st">"power"</span>, params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>power <span class="op">=</span> <span class="fl">2.0</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  eligibility <span class="op">=</span> <span class="fu"><a href="../reference/eligibility_rules.html">eligibility_rules</a></span><span class="op">(</span><span class="va">rule_pub</span>, <span class="va">rule_priv</span><span class="op">)</span></span>
@@ -494,9 +549,8 @@ across CBGs.</p>
 </h2>
 <p>With the inputs and allocation rules in place, we project coverage
 estimates from <code>imuGAP</code> onto the target CBGs.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span></span>
-<span><span class="co"># Re-project modeled coverage onto Census Block Groups</span></span>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Re-project modeled coverage onto census block groups</span></span>
 <span><span class="va">cbg_modeled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reproject.html">reproject</a></span><span class="op">(</span></span>
 <span>  geography  <span class="op">=</span> <span class="va">geo</span>,</span>
 <span>  demography <span class="op">=</span> <span class="va">demo</span>,</span>
@@ -524,23 +578,24 @@ its contract does not cover draws yet.]</p>
 <h2 id="geospatial-mapping-visual-summaries">6. Geospatial Mapping &amp; Visual Summaries<a class="anchor" aria-label="anchor" href="#geospatial-mapping-visual-summaries"></a>
 </h2>
 <p>We merge the re-projected coverage estimates back onto the target
-Census Block Group polygons so we can visualize the continuous spatial
+census block group polygons so we can visualize the continuous spatial
 distribution of vaccine coverage:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Join allocated coverage to planar CBG polygons</span></span>
 <span><span class="va">cbg_map</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">geo_cbgs_sim</span>, <span class="va">cbg_modeled</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Shared limits for all three layers, so the county and CBG maps use the same scale</span></span>
 <span><span class="va">all_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">cbg_map</span><span class="op">$</span><span class="va">coverage</span>, <span class="va">schools_geom</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span></span>
 <span><span class="va">lo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">all_cov</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">mid</span> <span class="op">&lt;-</span> <span class="fl">0.95</span></span>
 <span><span class="va">hi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">mid</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">qlogis</a></span><span class="op">(</span><span class="va">lo</span><span class="op">)</span><span class="op">)</span> <span class="co"># mirror of lo around 95% on the logit scale</span></span>
 <span></span>
 <span><span class="va">scale_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_gradient.html" class="external-link">scale_fill_gradientn</a></span><span class="op">(</span></span>
 <span>  colours <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rev.html" class="external-link">rev</a></span><span class="op">(</span><span class="va">piyg</span><span class="op">)</span>, <span class="co"># cream lands at 95% automatically</span></span>
 <span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lo</span>, <span class="va">hi</span><span class="op">)</span>, trans <span class="op">=</span> <span class="st">"logit"</span>,</span>
-<span>  oob <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
-<span>  breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span>,</span>
+<span>  oob <span class="op">=</span> <span class="va">squish_all</span>,</span>
+<span>  breaks <span class="op">=</span> <span class="va">cov_breaks</span>,</span>
 <span>  labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_percent.html" class="external-link">label_percent</a></span><span class="op">(</span>accuracy <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"Coverage"</span>,</span>
 <span>  guide <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_colourbar.html" class="external-link">guide_colourbar</a></span><span class="op">(</span>barheight <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit</a></span><span class="op">(</span><span class="fl">7</span>, <span class="st">"cm"</span><span class="op">)</span>, nbin <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
@@ -562,8 +617,9 @@ distribution of vaccine coverage:</p>
 <span>    shape <span class="op">=</span> <span class="fl">21</span>, size <span class="op">=</span> <span class="fl">4</span>, color <span class="op">=</span> <span class="st">"black"</span>, stroke <span class="op">=</span> <span class="fl">0.8</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="imuMAP_files/figure-html/map_projected_coverage-1.png" class="r-plt" alt="" width="672"></p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+</details><img src="imuMAP_files/figure-html/map_projected_coverage-1.png" class="r-plt" alt="" width="672"><details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span></span>
 <span><span class="co"># Map of CBGs with school and projected CBG coverage</span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
@@ -575,10 +631,12 @@ distribution of vaccine coverage:</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="va">scale_cov</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p><img src="imuMAP_files/figure-html/map_projected_coverage-2.png" class="r-plt" alt="" width="672"></p>
+</details><p><img src="imuMAP_files/figure-html/map_projected_coverage-2.png" class="r-plt" alt="" width="672"></p>
 <p>We also look at the distribution of unvaccinated children based on
 the projected CBG coverage.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<details><summary>
+Show plotting code
+</summary><div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Counts of children per CBG from projected coverage and known population</span></span>
 <span><span class="va">cbg_kids</span> <span class="op">&lt;-</span> <span class="va">cbg_modeled</span><span class="op">[</span>, <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">coverage</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">cbg_kids</span><span class="op">[</span>, <span class="fu">`:=`</span><span class="op">(</span></span>
@@ -605,8 +663,8 @@ the projected CBG coverage.</p>
 <span><span class="va">scale_school_cov</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_gradient.html" class="external-link">scale_colour_gradientn</a></span><span class="op">(</span></span>
 <span>  colours <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rev.html" class="external-link">rev</a></span><span class="op">(</span><span class="va">piyg</span><span class="op">)</span>,</span>
 <span>  limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">lo</span>, <span class="va">hi</span><span class="op">)</span>, trans <span class="op">=</span> <span class="st">"logit"</span>,</span>
-<span>  oob <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span><span class="op">)</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">range</span>, only.finite <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
-<span>  breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.80</span>, <span class="fl">0.85</span>, <span class="fl">0.90</span>, <span class="fl">0.925</span>, <span class="fl">0.95</span>, <span class="fl">0.975</span>, <span class="fl">0.99</span><span class="op">)</span>,</span>
+<span>  oob <span class="op">=</span> <span class="va">squish_all</span>,</span>
+<span>  breaks <span class="op">=</span> <span class="va">cov_breaks</span>,</span>
 <span>  labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_percent.html" class="external-link">label_percent</a></span><span class="op">(</span>accuracy <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span>
 <span>  name <span class="op">=</span> <span class="st">"School\ncoverage"</span>,</span>
 <span>  guide <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_colourbar.html" class="external-link">guide_colourbar</a></span><span class="op">(</span>barheight <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/grid/unit.html" class="external-link">unit</a></span><span class="op">(</span><span class="fl">7</span>, <span class="st">"cm"</span><span class="op">)</span>, nbin <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
@@ -630,19 +688,19 @@ the projected CBG coverage.</p>
 <span>  <span class="va">scale_school_cov</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_void</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.box <span class="op">=</span> <span class="st">"horizontal"</span><span class="op">)</span> <span class="co"># two legends side by side</span></span></code></pre></div>
-<div class="figure">
-<img src="imuMAP_files/figure-html/map_unvaccinated-1.png" class="r-plt" alt="Projected number of unvaccinated kindergarten-age children by Census Block Group, with school locations overlaid." width="672"><p class="caption">
-Projected number of unvaccinated kindergarten-age children by Census
-Block Group, with school locations overlaid.
+</details><div class="figure">
+<img src="imuMAP_files/figure-html/map_unvaccinated-1.png" class="r-plt" alt="Projected number of unvaccinated kindergarten-age children by census block group, with school locations overlaid." width="672"><p class="caption">
+Projected number of unvaccinated kindergarten-age children by census
+block group, with school locations overlaid.
 </p>
 </div>
 <div class="section level3">
 <h3 id="coverage-distribution-summary">Coverage Distribution Summary<a class="anchor" aria-label="anchor" href="#coverage-distribution-summary"></a>
 </h3>
-<p>We can compare the empirical distribution of coverage across Census
-Block Groups with the distribution at the originating school
+<p>We can compare the empirical distribution of coverage across census
+block groups with the distribution at the originating school
 facilities:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Summary statistics</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">schools_k</span><span class="op">$</span><span class="va">coverage</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
@@ -672,9 +730,9 @@ that account for school district boundaries and catchment areas.</li>
 <strong>Applies distance-decay kernels</strong> with population
 weighting to construct normalized spatial allocation matrices.</li>
 <li>
-<strong>Distributes <code>imuGAP</code> coverage estimates and
-posterior uncertainty</strong> from point-level reporting facilities
-into continuous Census Block Group geographies.</li>
+<strong>Distributes <code>imuGAP</code> coverage estimates</strong>
+from point-level reporting facilities into continuous census block group
+geographies.</li>
 </ol>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

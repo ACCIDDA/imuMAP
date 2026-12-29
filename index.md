@@ -12,7 +12,7 @@ administrative/geographic scales, and cartographic visualizations.
 ## What’s here today
 
 `imuMAP` re-projects coverage estimates from one set of places, such as
-schools, onto another, such as Census Block Groups:
+schools, onto another, such as census block groups:
 
 1.  [`canonicalize_geography()`](https://accidda.github.io/imuMAP/reference/canonicalize_geography.md)
     checks the source and target `sf` layers.
@@ -26,7 +26,7 @@ schools, onto another, such as Census Block Groups:
 The vignettes walk through the workflow:
 
 - [`vignette("imuMAP", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/imuMAP.md)
-  projects school coverage onto Census Block Groups.
+  projects school coverage onto census block groups.
 - [`vignette("zcta", package = "imuMAP")`](https://accidda.github.io/imuMAP/articles/zcta.md)
   projects the same coverage onto ZIP Code Tabulation Areas.
 

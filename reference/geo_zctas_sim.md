@@ -4,7 +4,7 @@ Polygon geometries for 28 ZIP Code Tabulation Areas (ZCTAs) across the
 three simulated counties (Scruggs, Simone, Watson). ZCTAs are the Census
 Bureau's area approximations of USPS ZIP codes, built from census
 blocks. We use them as an alternative, coarser set of target spatial
-units to the Census Block Groups in
+units to the census block groups in
 [geo_cbgs_sim](https://accidda.github.io/imuMAP/reference/geo_cbgs_sim.md).
 
 ZCTAs do not nest within counties. We keep every ZCTA with any land in

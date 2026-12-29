@@ -80,7 +80,7 @@
 <li>
 <strong>Generation</strong>: Every dataset in <code>data/</code> has a generating script in <code>data-raw/</code>. The object names in the script become the dataset names, so name them as users should see them, and save with <code>usethis::use_data(..., overwrite = TRUE, compress = "xz")</code>.</li>
 <li>
-<strong>No real-world identifiers</strong>: Example data must not depend on, or be traceable to, real facilities or individuals. Real public geometries (e.g. Census Block Groups) are acceptable when relabeled; place point sources (e.g. schools) synthetically. <code>data-raw/</code> scripts must not read from paths on a developer’s machine.</li>
+<strong>No real-world identifiers</strong>: Example data must not depend on, or be traceable to, real facilities or individuals. Real public geometries (e.g. census block groups) are acceptable when relabeled; place point sources (e.g. schools) synthetically. <code>data-raw/</code> scripts must not read from paths on a developer’s machine.</li>
 <li>
 <strong>Types</strong>: Store spatial layers as plain <code>sf</code> data frames and tabular data as plain <code>data.table</code>s (no grouped tibbles or leftover attributes).</li>
 <li>
@@ -128,21 +128,25 @@
 <ul><li>
 <strong>Voice</strong>: Write user-facing prose in active voice with a clear actor (“We designed <code>imuMAP</code> to project coverage estimates”, “You can allocate coverage with <code>allocate()</code>”). Prefer nouns to pronouns in explanatory prose, but use “we” for the authors and “you” for the reader. Favor strong verbs and concrete nouns over jargon, nominalizations, and repeated <code>to be</code> constructions. Explain the problem and what the package does before implementation details. Define domain terms once and use them consistently. Introduce visuals directly (“The following map shows…”).</li>
 <li>
-<strong>Plots &amp; Dark Mode</strong>: Vignette plots use a solid white background and black text: <code>knitr::opts_chunk$set(dev.args = list(bg = "white"))</code>, <code>thematic::thematic_off()</code> when available, and a <code>ggplot2::theme_set(...)</code> with white backgrounds.</li>
+<strong>Plots &amp; Dark Mode</strong>: Vignette plots use a solid white background and black text: <code>knitr::opts_chunk$set(dev.args = list(bg = "white"))</code>, <code><a href="https://rstudio.github.io/thematic/reference/thematic_on.html" class="external-link">thematic::thematic_off()</a></code> when available, and a <code>ggplot2::theme_set(...)</code> with white backgrounds.</li>
 <li>
 <strong>Coordinate Limits</strong>: Prefer <code>coord_cartesian()</code> / <code>coord_sf()</code> limits over scale limits, which drop out-of-range data.</li>
 <li>
 <strong>Dependencies</strong>: Every package a vignette uses must be in <code>DESCRIPTION</code> (<code>Suggests</code> is enough). Load data with <code>data(..., package = "imuMAP")</code>. Give every chunk a unique label.</li>
 <li>
-<strong>Mermaid Diagrams</strong>: Track only <code>vignettes/figures/*.mmd</code>; <code>just diagrams</code> builds SVG and PDF. Embed with <code>knitr::include_graphics("figures/&lt;name&gt;.svg")</code> and list the SVG under <code>resource_files:</code>. <code>pkgdown/extra.css</code> inverts diagrams in dark mode. Omit step numbers from box labels, place titles at the top of boxes, and keep detail text close to title styling.</li>
+<strong>Mermaid Diagrams</strong>: Track only <code>vignettes/figures/*.mmd</code>; <code>just diagrams</code> builds SVG and PDF. Embed with <code>render_diagram("&lt;name&gt;")</code> (defined in <code>vignettes/_shared/_setup.Rmd</code>) and list the files under <code>resource_files:</code>. <code>pkgdown/extra.css</code> inverts diagrams in dark mode. Omit step numbers from box labels, place titles at the top of boxes, and keep detail text close to title styling.</li>
 <li>
 <strong>Markdown Lists</strong>: Precede lists with a blank line; use <code>-</code> for unordered and <code>1.</code> for ordered lists; indent sub-lists by 2 or 4 spaces and align continuations with the item text. Avoid em-dashes in vignettes, documentation, and comments.</li>
 </ul><hr></div>
 <div class="section level2">
 <h2 id="id_6-demos-and-shared-non-api-helpers">6. Demos and Shared Non-API Helpers<a class="anchor" aria-label="anchor" href="#id_6-demos-and-shared-non-api-helpers"></a></h2>
-<p><code>imuMAP</code> has no <code>demo/</code> or <code>inst/helpers/</code> yet. When adding them, follow <code>imuGAP</code>:</p>
+<p><code>imuMAP</code> has no <code>demo/</code> yet. For demos and <code>inst/helpers/</code>, follow <code>imuGAP</code>:</p>
 <ul><li>Use <code>demo/</code> for runnable examples needing <code>Suggests</code>-only packages or helper code kept out of the API. Index each script in <code>demo/00Index</code>, guard <code>Suggests</code> packages with <code><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace()</a></code>, attach every package (including <code><a href="https://accidda.github.io/imuMAP/">library(imuMAP)</a></code>), and verify with a <code>just demos</code> recipe, since <code>R CMD check</code> never runs demos.</li>
-<li>Put code shared by demos and vignettes that is not API (e.g. plotting helpers) in <code>inst/helpers/&lt;name&gt;.R</code> and load it with <code>source(system.file("helpers", "&lt;name&gt;.R", package = "imuMAP", mustWork = TRUE))</code>. Never use relative paths, and never put helpers in <code>vignettes/</code> or <code>demo/</code>.</li>
+<li>Vignettes share setup through child documents: <code>vignettes/_shared/_setup.Rmd</code> (chunk options, help links, the <code>fold</code> chunk option) and <code>vignettes/_shared/_packages.Rmd</code> (packages and plot settings). The <code>_shared/</code> directory keeps them from being checked as vignettes, and the leading underscore keeps <code>pkgdown</code> from building them as articles.</li>
+<li>Write function names in vignettes as plain code spans (<code>`fun()`</code> or <code>`pkg::fun()`</code>), which <code>downlit</code> links. Link to another vignette with a relative Markdown link, <code>[text](&lt;name&gt;.html)</code>, which works on the <code>pkgdown</code> site, in R’s help viewer, and on CRAN. Each vignette sets <code>highlight_downlit: true</code> in its header.</li>
+<li>Link to the list of all functions as <code>[text](`r reference_index`)</code> (set in <code>_shared/_setup.Rmd</code>).</li>
+<li>Fold plotting and other code that distracts from the workflow with <code>fold = "Show plotting code"</code>.</li>
+<li>Put code shared by demos and vignettes that is not API (e.g. plotting helpers) in <code>inst/helpers/&lt;name&gt;.R</code> and load it with <code>source(system.file("helpers", "&lt;name&gt;.R", package = "imuMAP", mustWork = TRUE))</code>. Never use relative paths, and never put helper scripts in <code>vignettes/</code> or <code>demo/</code>.</li>
 </ul><hr></div>
 <div class="section level2">
 <h2 id="id_7-development-commands--ci">7. Development Commands &amp; CI<a class="anchor" aria-label="anchor" href="#id_7-development-commands--ci"></a></h2>

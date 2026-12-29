@@ -182,7 +182,7 @@
 <li>
 <strong>Generation</strong>: Every dataset has a generating script in <code>data-raw/</code>. The script’s object names become the dataset names; save with <code>usethis::use_data(..., overwrite = TRUE, compress = "xz")</code>.</li>
 <li>
-<strong>No real-world identifiers</strong>: Example data must not depend on, or be traceable to, real facilities or individuals. Relabeled public geometries (e.g. Census Block Groups) are fine; place point sources such as schools synthetically. Never read from paths on a developer’s machine.</li>
+<strong>No real-world identifiers</strong>: Example data must not depend on, or be traceable to, real facilities or individuals. Relabeled public geometries (e.g. census block groups) are fine; place point sources such as schools synthetically. Never read from paths on a developer’s machine.</li>
 <li>
 <strong>Types</strong>: Store spatial layers as plain <code>sf</code> data frames and tables as plain <code>data.table</code>s.</li>
 <li>
@@ -192,7 +192,7 @@
 </ul></div>
 <div class="section level3">
 <h3 id="id_5-voice-and-clarity-in-documentation-and-vignettes">5. Voice and Clarity in Documentation and Vignettes<a class="anchor" aria-label="anchor" href="#id_5-voice-and-clarity-in-documentation-and-vignettes"></a></h3>
-<ul><li>Write user-facing prose in active voice with an explicit actor. Start with the person, package, or function doing the work: “We designed <code>imuMAP</code> to re-project coverage estimates” or “This workflow allocates school-level coverage to Census Block Groups.”</li>
+<ul><li>Write user-facing prose in active voice with an explicit actor. Start with the person, package, or function doing the work: “We designed <code>imuMAP</code> to re-project coverage estimates” or “This workflow allocates school-level coverage to census block groups.”</li>
 <li>Where possible, avoid pronouns in explanatory prose. Use a noun instead: for example, “the tool provides” instead of “it provides”. However, use “we” for authorial voice and “you” for the reader.</li>
 <li>Prefer concrete, direct verbs over passive phrasing or abstract placeholders. Avoid heavy nominalizations, redundant <code>to be</code> constructions, and jargon that readers must decode first.</li>
 <li>Keep the narrative conversational but formal. Explain the problem, then show how the code solves it in plain English.</li>
