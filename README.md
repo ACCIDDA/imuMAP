@@ -12,7 +12,7 @@ cartographic visualizations.
 ## What's here today
 
 `imuMAP` re-projects coverage estimates from one set of places, such as
-schools, onto another, such as Census Block Groups:
+schools, onto another, such as census block groups:
 
 1. `canonicalize_geography()` checks the source and target `sf` layers.
 1. `canonicalize_demography()` checks the populations by age band for those
@@ -24,7 +24,7 @@ schools, onto another, such as Census Block Groups:
 The vignettes walk through the workflow:
 
 - `vignette("imuMAP", package = "imuMAP")` projects school coverage onto
-  Census Block Groups.
+  census block groups.
 - `vignette("zcta", package = "imuMAP")` projects the same coverage onto ZIP
   Code Tabulation Areas.
 

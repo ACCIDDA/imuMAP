@@ -2,7 +2,7 @@
 #
 # Synthetic school locations for the 24 simulated schools in
 # `imuGAP::locations_sim`. We place each school at a random point inside a
-# Census Block Group (CBG) of its county, choosing CBGs in proportion to their
+# census block group (CBG) of its county, choosing CBGs in proportion to their
 # school-age population, so the points have no connection to real schools.
 # School type follows the school name: "Elementary" schools are public,
 # "Academy" schools are private, and the rest are charter schools.
