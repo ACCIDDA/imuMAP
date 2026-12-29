@@ -1,7 +1,7 @@
 #' @title Reproject Coverage from Source to Target Populations
 #'
 #' @description Spreads source coverage (e.g. by school) onto target
-#'   populations (e.g. by Census Block Group) under the allocation rules in
+#'   populations (e.g. by census block group) under the allocation rules in
 #'   `options`.
 #'
 #'   `reproject()` runs the whole workflow:

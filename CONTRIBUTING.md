@@ -164,7 +164,7 @@ actions, both locally and in GitHub Actions CI.
   names become the dataset names; save with
   `usethis::use_data(..., overwrite = TRUE, compress = "xz")`.
 - **No real-world identifiers**: Example data must not depend on, or be traceable to, real
-  facilities or individuals. Relabeled public geometries (e.g. Census Block Groups) are fine;
+  facilities or individuals. Relabeled public geometries (e.g. census block groups) are fine;
   place point sources such as schools synthetically. Never read from paths on a developer's
   machine.
 - **Types**: Store spatial layers as plain `sf` data frames and tables as plain `data.table`s.
@@ -178,7 +178,7 @@ actions, both locally and in GitHub Actions CI.
 
 - Write user-facing prose in active voice with an explicit actor. Start with the person,
   package, or function doing the work: "We designed `imuMAP` to re-project coverage estimates"
-  or "This workflow allocates school-level coverage to Census Block Groups."
+  or "This workflow allocates school-level coverage to census block groups."
 - Where possible, avoid pronouns in explanatory prose. Use a noun instead: for example, "the tool
   provides" instead of "it provides". However, use "we" for authorial voice and "you" for the
   reader.

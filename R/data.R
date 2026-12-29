@@ -2,8 +2,8 @@
 #'
 #' @description Synthetic point locations for the 24 simulated schools in
 #'   `imuGAP::locations_sim`, spread across three simulated counties (Scruggs,
-#'   Simone, Watson). We place each school at a random point inside a Census
-#'   Block Group of its county, chosen in proportion to school-age population, so
+#'   Simone, Watson). We place each school at a random point inside a census
+#'   block group of its county, chosen in proportion to school-age population, so
 #'   the locations do not correspond to real schools.
 #'
 #' @format An `sf` data frame with 24 features and 3 fields:
@@ -25,13 +25,13 @@ NULL
 
 #' @title Simulated Census Block Group Boundaries
 #'
-#' @description Polygon geometries for 113 Census Block Groups (CBGs) across the
+#' @description Polygon geometries for 113 census block groups (CBGs) across the
 #'   three simulated counties (Scruggs, Simone, Watson). We use these as target
 #'   spatial units when allocating coverage from schools.
 #'
 #' @format An `sf` data frame with 113 features and 4 fields:
 #' \describe{
-#'   \item{id}{12-digit Census Block Group GEOID.}
+#'   \item{id}{12-digit census block group GEOID.}
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{ALAND}{land area in square meters.}
 #'   \item{AWATER}{water area in square meters.}
@@ -52,14 +52,14 @@ NULL
 
 #' @title Simulated Child Populations by Census Block Group and Age Band
 #'
-#' @description Child population counts for each Census Block Group in
+#' @description Child population counts for each census block group in
 #'   [geo_cbgs_sim], split into age bands from birth through age 17 so examples
 #'   can work with mixed-age populations.
 #'
 #' @format A `data.table` with 452 rows (113 block groups by 4 age bands) and 5
 #'   fields:
 #' \describe{
-#'   \item{id}{Census Block Group GEOID, matching `geo_cbgs_sim$id`.}
+#'   \item{id}{census block group GEOID, matching `geo_cbgs_sim$id`.}
 #'   \item{county}{simulated county name ('Scruggs', 'Simone', or 'Watson').}
 #'   \item{age_min}{integer lower bound of the age band, in years (inclusive).}
 #'   \item{age_max}{integer upper bound of the age band, in years (exclusive),
@@ -83,7 +83,7 @@ NULL
 #'   across the three simulated counties (Scruggs, Simone, Watson). ZCTAs are
 #'   the Census Bureau's area approximations of USPS ZIP codes, built from census
 #'   blocks. We use them as an alternative, coarser set of target spatial units
-#'   to the Census Block Groups in [geo_cbgs_sim].
+#'   to the census block groups in [geo_cbgs_sim].
 #'
 #'   ZCTAs do not nest within counties. We keep every ZCTA with any land in the
 #'   three counties, so the ZCTAs cover the counties completely, and assign each

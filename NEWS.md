@@ -9,8 +9,8 @@
   `eligibility_rules()` and `allocation_tier()` configure allocation.
 * `reproject()` allocates source counts and coverage onto target geographies,
   one age band at a time.
-* Added example data for Census Block Groups (`geo_cbgs_sim`,
+* Added example data for census block groups (`geo_cbgs_sim`,
   `populations_cbgs_sim`), ZIP Code Tabulation Areas (`geo_zctas_sim`,
   `populations_zctas_sim`) and schools (`geo_schools_sim`).
-* Added vignettes projecting school coverage onto Census Block Groups and ZIP
+* Added vignettes projecting school coverage onto census block groups and ZIP
   Code Tabulation Areas.

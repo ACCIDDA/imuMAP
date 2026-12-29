@@ -1,0 +1,24 @@
+```{r setup}
+library(imuMAP)
+library(imuGAP)
+library(ggplot2)
+```
+
+```{r plot_settings, fold = "Show shared plot settings"}
+theme_set(
+  theme_void() +
+    theme(
+      plot.background = element_rect(fill = "white", colour = NA),
+      panel.background = element_rect(fill = "white", colour = NA)
+    )
+)
+
+# a diverging palette for coverage, centred on 95%
+piyg <- c(
+  "#276419", "#4d9221", "#7fbc41", "#b8e186", "#e3efb4", "#fbefbe",
+  "#f9d3df", "#f1b6da", "#de77ae", "#c51b7d", "#8e0152"
+)
+mid <- 0.95
+cov_breaks <- c(0.80, 0.85, 0.90, 0.925, 0.95, 0.975, 0.99)
+squish_all <- function(x, range) scales::squish(x, range, only.finite = FALSE)
+```

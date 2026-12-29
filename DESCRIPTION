@@ -43,7 +43,7 @@ Suggests:
     scales,
     spelling,
     testthat (>= 3.0.0),
-    withr,
+    thematic,
     xml2
 VignetteBuilder: 
     knitr

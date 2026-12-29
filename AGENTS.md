@@ -46,7 +46,7 @@ vaccination coverage estimates across spatial organizations and scales.
   names in the script become the dataset names, so name them as users should see them, and
   save with `usethis::use_data(..., overwrite = TRUE, compress = "xz")`.
 - **No real-world identifiers**: Example data must not depend on, or be traceable to, real
-  facilities or individuals. Real public geometries (e.g. Census Block Groups) are acceptable
+  facilities or individuals. Real public geometries (e.g. census block groups) are acceptable
   when relabeled; place point sources (e.g. schools) synthetically. `data-raw/` scripts must not
   read from paths on a developer's machine.
 - **Types**: Store spatial layers as plain `sf` data frames and tabular data as plain
@@ -138,8 +138,8 @@ vaccination coverage estimates across spatial organizations and scales.
 - **Dependencies**: Every package a vignette uses must be in `DESCRIPTION` (`Suggests` is
   enough). Load data with `data(..., package = "imuMAP")`. Give every chunk a unique label.
 - **Mermaid Diagrams**: Track only `vignettes/figures/*.mmd`; `just diagrams` builds SVG and PDF.
-  Embed with `knitr::include_graphics("figures/<name>.svg")` and list the SVG under
-  `resource_files:`. `pkgdown/extra.css` inverts diagrams in dark mode. Omit step numbers from
+  Embed with `render_diagram("<name>")` (defined in `vignettes/_shared/_setup.Rmd`) and list the
+  files under `resource_files:`. `pkgdown/extra.css` inverts diagrams in dark mode. Omit step numbers from
   box labels, place titles at the top of boxes, and keep detail text close to title styling.
 - **Markdown Lists**: Precede lists with a blank line; use `-` for unordered and `1.` for
   ordered lists; indent sub-lists by 2 or 4 spaces and align continuations with the item text.
@@ -155,13 +155,21 @@ vaccination coverage estimates across spatial organizations and scales.
   the API. Index each script in `demo/00Index`, guard `Suggests` packages with
   `requireNamespace()`, attach every package (including `library(imuMAP)`), and verify with a
   `just demos` recipe, since `R CMD check` never runs demos.
+- Vignettes share setup through child documents: `vignettes/_shared/_setup.Rmd` (chunk options,
+  help links, the `fold` chunk option) and `vignettes/_shared/_packages.Rmd` (packages and plot
+  settings). The `_shared/` directory keeps them from being checked as vignettes, and the leading
+  underscore keeps `pkgdown` from building them as articles.
 - Write function names in vignettes as plain code spans (`` `fun()` `` or `` `pkg::fun()` ``),
-  which `downlit` links. Each vignette sets `highlight_downlit: true` and calls
-  `use_help_links()` from `inst/helpers/help_links.R`.
+  which `downlit` links. Link to another vignette with a relative
+  Markdown link, `[text](<name>.html)`, which works on the `pkgdown` site, in R's help viewer,
+  and on CRAN. Each vignette sets `highlight_downlit: true` in its header.
+- Link to the list of all functions as `` [text](`r reference_index`) `` (set in `_shared/_setup.Rmd`).
+- Fold plotting and other code that distracts from the workflow with
+  `fold = "Show plotting code"`.
 - Put code shared by demos and vignettes that is not API (e.g. plotting helpers) in
   `inst/helpers/<name>.R` and load it with
   `source(system.file("helpers", "<name>.R", package = "imuMAP", mustWork = TRUE))`. Never use
-  relative paths, and never put helpers in `vignettes/` or `demo/`.
+  relative paths, and never put helper scripts in `vignettes/` or `demo/`.
 
 ---
 

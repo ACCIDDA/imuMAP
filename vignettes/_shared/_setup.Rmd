@@ -1,0 +1,65 @@
+```{r vignette_options, include = FALSE}
+# Shared by all vignettes, which include this file as a child document
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  eval = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  dev.args = list(bg = "white")
+)
+if (requireNamespace("thematic", quietly = TRUE)) {
+  thematic::thematic_off()
+}
+
+# Embed the diagram built from `figures/<name>.mmd`: SVG in HTML, PDF otherwise.
+# Nothing is shown when the file has not been built.
+render_diagram <- function(name) {
+  ext <- if (knitr::is_html_output()) "svg" else "pdf"
+  path <- file.path("figures", paste0(name, ".", ext))
+  if (file.exists(path)) {
+    knitr::include_graphics(path)
+  }
+}
+
+# Page listing all of imuMAP's functions: pkgdown's reference index, or else the
+# package's help index, which CRAN rewrites to its reference manual
+reference_index <- if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
+  "../reference/index.html"
+} else {
+  "../html/00Index.html"
+}
+
+# Chunk option `fold`: put the code, but not its results, behind a disclosure
+# with that label
+local({
+  show_source <- knitr::knit_hooks$get("source")
+  knitr::knit_hooks$set(source = function(x, options) {
+    code <- show_source(x, options)
+    if (is.null(options$fold) || !knitr::is_html_output()) {
+      return(code)
+    }
+    sprintf(
+      "\n<details>\n<summary>%s</summary>\n\n%s\n\n</details>\n",
+      options$fold, paste(code, collapse = "\n")
+    )
+  })
+})
+
+# In the installed vignette, open imuMAP's functions in R's help viewer.
+# pkgdown sets its own links, and a source tree has no index of help topics.
+local({
+  aliases <- system.file("help", "aliases.rds", package = "imuMAP")
+  if (!identical(Sys.getenv("IN_PKGDOWN"), "true") && nzchar(aliases)) {
+    options(
+      downlit.package = "imuMAP",
+      downlit.attached = "imuMAP",
+      downlit.topic_index = readRDS(aliases),
+      # CRAN rewrites these relative paths to its reference manuals
+      downlit.topic_path = "../html/"
+    )
+  }
+})
+```
