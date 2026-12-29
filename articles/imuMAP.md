@@ -216,7 +216,7 @@ target_sim <- imuGAP::create_target(
 
 predict_sim <- predict(fit_sim, target = target_sim, posterior_size = 100)
 #> 
-#>  Elapsed Time: 0.006 seconds (Generated Quantities)
+#>  Elapsed Time: 0.012 seconds (Generated Quantities)
 ```
 
 From these predictions, we extract the median first-dose coverage
@@ -409,15 +409,15 @@ as a measure of each school’s relative size:
 # simulated observed data to get the enrollment size
 school_enrollment <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5,
-  .(id = loc_id, count = sample_n)
+  .(id = loc_id, population = sample_n)
 ]
 schools_k <- merge(schools_sim, school_enrollment, by = "id")[
   ,
-  .(id, count, coverage, age_min, age_max)
+  .(id, population, coverage, age_min, age_max)
 ]
 cbgs_k <- populations_cbgs_sim[
   age_min == ageband_min & age_max == ageband_max,
-  .(id, count = population, age_min, age_max)
+  .(id, population, age_min, age_max)
 ]
 
 # Canonicalize demographic data against the canonical geography
@@ -518,14 +518,14 @@ cbg_modeled <- reproject(
 )
 
 head(cbg_modeled)
-#>              id age_min age_max population     count  coverage
-#>          <char>   <int>   <int>      <num>     <num>     <num>
-#> 1: 370879201011       5      10         57  5.958621 0.9560060
-#> 2: 370879201012       5      10         26  6.970929 0.9535991
-#> 3: 370879201013       5      10         16  3.364940 0.9536550
-#> 4: 370879201014       5      10          0  0.000000        NA
-#> 5: 370879201021       5      10         19  1.735979 0.9576124
-#> 6: 370879201022       5      10        146 28.589006 0.9549531
+#>              id age_min age_max population allocated_population  coverage
+#>          <char>   <int>   <int>      <num>                <num>     <num>
+#> 1: 370879201011       5      10         57             5.958621 0.9560060
+#> 2: 370879201012       5      10         26             6.970929 0.9535991
+#> 3: 370879201013       5      10         16             3.364940 0.9536550
+#> 4: 370879201014       5      10          0             0.000000        NA
+#> 5: 370879201021       5      10         19             1.735979 0.9576124
+#> 6: 370879201022       5      10        146            28.589006 0.9549531
 ```
 
 ### Propagating Full Posterior Uncertainty

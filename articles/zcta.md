@@ -92,7 +92,7 @@ target_sim <- imuGAP::create_target(
 )
 pred_sum <- summary(predict(fit_sim, target = target_sim, posterior_size = 100))
 #> 
-#>  Elapsed Time: 0.007 seconds (Generated Quantities)
+#>  Elapsed Time: 0.016 seconds (Generated Quantities)
 
 schools_sim <- pred_sum[
   loc_id %in% geo_schools_sim$id & dose == 1,
@@ -310,15 +310,15 @@ geo <- canonicalize_geography(source = geo_schools_sim, target = geo_zctas_sim)
 # Kindergarten enrollment per school, from the latest observed cohort
 school_enrollment <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5,
-  .(id = loc_id, count = sample_n)
+  .(id = loc_id, population = sample_n)
 ]
 schools_k <- merge(schools_sim, school_enrollment, by = "id")[
   ,
-  .(id, count, coverage, age_min, age_max)
+  .(id, population, coverage, age_min, age_max)
 ]
 zctas_k <- populations_zctas_sim[
   age_min == ageband_min & age_max == ageband_max,
-  .(id, count = population, age_min, age_max)
+  .(id, population, age_min, age_max)
 ]
 
 demo <- canonicalize_demography(
@@ -371,14 +371,14 @@ alloc_options <- imumap_options(
 zcta_modeled <- reproject(geography = geo, demography = demo, options = alloc_options)
 
 head(zcta_modeled)
-#>        id age_min age_max population      count  coverage
-#>    <char>   <int>   <int>      <num>      <num>     <num>
-#> 1:  28707       5      10         46   6.307958 0.9426958
-#> 2:  28708       5      10         29  12.548680 0.9500565
-#> 3:  28712       5      10        824 282.857101 0.9593944
-#> 4:  28716       5      10        974 339.050472 0.9502561
-#> 5:  28717       5      10         62   3.281344 0.9577490
-#> 6:  28718       5      10          0   0.000000        NA
+#>        id age_min age_max population allocated_population  coverage
+#>    <char>   <int>   <int>      <num>                <num>     <num>
+#> 1:  28707       5      10         46             6.307958 0.9426958
+#> 2:  28708       5      10         29            12.548680 0.9500565
+#> 3:  28712       5      10        824           282.857101 0.9593944
+#> 4:  28716       5      10        974           339.050472 0.9502561
+#> 5:  28717       5      10         62             3.281344 0.9577490
+#> 6:  28718       5      10          0             0.000000        NA
 ```
 
 ------------------------------------------------------------------------
@@ -510,7 +510,7 @@ data(populations_cbgs_sim, package = "imuMAP")
 geo_cbg <- canonicalize_geography(source = geo_schools_sim, target = geo_cbgs_sim)
 cbgs_k <- populations_cbgs_sim[
   age_min <= 5 & age_max > 5,
-  .(id, count = population, age_min, age_max)
+  .(id, population, age_min, age_max)
 ]
 demo_cbg <- canonicalize_demography(
   source = schools_k,

@@ -25,7 +25,7 @@ by census block group) under the allocation rules in `options`.
     target population, in a single pass or tier by tier as `options`
     sets.
 
-4.  Allocates source counts and coverage onto targets with those
+4.  Allocates source populations and coverage onto targets with those
     weights.
 
 Errors and warnings from the canonicalization steps propagate unchanged,
@@ -59,9 +59,9 @@ reproject(geography, demography, options = imuMAP::imumap_options())
   [`canonicalize_demography()`](https://accidda.github.io/imuMAP/reference/canonicalize_demography.md),
   or a list with elements `source` (a
   [`data.frame()`](https://rdrr.io/r/base/data.frame.html) with columns
-  `id`, `age_min`, `age_max`, `count`, and `coverage`) and `target` (a
-  [`data.frame()`](https://rdrr.io/r/base/data.frame.html) with columns
-  `id`, `age_min`, `age_max`, and `count`).
+  `id`, `age_min`, `age_max`, `population`, and `coverage`) and `target`
+  (a [`data.frame()`](https://rdrr.io/r/base/data.frame.html) with
+  columns `id`, `age_min`, `age_max`, and `population`).
 
 - options:
 
@@ -80,12 +80,16 @@ with one row per target `id` and target age band, and columns:
 
 - `age_min`, `age_max`: the target age band `[age_min, age_max)`.
 
-- `population`: the target count in that age band.
+- `population`: the target population in that age band, as provided.
 
-- `count`: the source count allocated to the target.
+- `allocated_population`: the source population allocated to the target.
 
 - `coverage`: the allocated coverage, or `NA` where no source allocates
   to the target.
+
+- any other columns of the target demography.
+
+`id` keeps the type it has in the target demography.
 
 ## Examples
 
@@ -110,17 +114,17 @@ cbg_coverage <- reproject(
   demography = list(
     source = data.frame(
       id = c("s1", "s2"), age_min = 5, age_max = 10,
-      count = c(40, 60), coverage = c(0.9, 0.8)
+      population = c(40, 60), coverage = c(0.9, 0.8)
     ),
     target = data.frame(
-      id = c("c1", "c2"), age_min = 5, age_max = 10, count = c(100, 150)
+      id = c("c1", "c2"), age_min = 5, age_max = 10, population = c(100, 150)
     )
   ),
   options = imumap_options(kernel_options = kernel_options("uniform"))
 )
 cbg_coverage
-#>        id age_min age_max population count coverage
-#>    <char>   <num>   <num>      <num> <num>    <num>
-#> 1:     c1       5      10        100    40     0.84
-#> 2:     c2       5      10        150    60     0.84
+#>        id age_min age_max population allocated_population coverage
+#>    <char>   <num>   <num>      <num>                <num>    <num>
+#> 1:     c1       5      10        100                   40     0.84
+#> 2:     c2       5      10        150                   60     0.84
 ```

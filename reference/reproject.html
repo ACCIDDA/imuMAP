@@ -16,7 +16,8 @@ same errors and messages as canonicalize_demography() apply.
 Weights each source-target pair by distance decay, eligibility, and
 target population, in a single pass or tier by tier as options
 sets.
-Allocates source counts and coverage onto targets with those weights.
+Allocates source populations and coverage onto targets with those
+weights.
 
 
 Errors and warnings from the canonicalization steps propagate unchanged,
@@ -39,7 +40,8 @@ same errors and messages as canonicalize_demography() apply.
 Weights each source-target pair by distance decay, eligibility, and
 target population, in a single pass or tier by tier as options
 sets.
-Allocates source counts and coverage onto targets with those weights.
+Allocates source populations and coverage onto targets with those
+weights.
 
 
 Errors and warnings from the canonicalization steps propagate unchanged,
@@ -107,7 +109,8 @@ same errors and messages as <code><a href="canonicalize_demography.html">canonic
 <li><p>Weights each source-target pair by distance decay, eligibility, and
 target population, in a single pass or tier by tier as <code>options</code>
 sets.</p></li>
-<li><p>Allocates source counts and coverage onto targets with those weights.</p></li>
+<li><p>Allocates source populations and coverage onto targets with those
+weights.</p></li>
 </ol><p>Errors and warnings from the canonicalization steps propagate unchanged,
 so you can call <code><a href="canonicalize_geography.html">canonicalize_geography()</a></code> and
 <code><a href="canonicalize_demography.html">canonicalize_demography()</a></code> yourself to check inputs before reprojecting,
@@ -135,9 +138,9 @@ attribute columns that <code>options</code> filters on (e.g. <code>school_type</
 <dt id="arg-demography">demography<a class="anchor" aria-label="anchor" href="#arg-demography"></a></dt>
 <dd><p>an <code>imumap_demography</code> object from
 <code><a href="canonicalize_demography.html">canonicalize_demography()</a></code>, or a list with elements <code>source</code> (a
-<code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code> with columns <code>id</code>, <code>age_min</code>, <code>age_max</code>, <code>count</code>, and
-<code>coverage</code>) and <code>target</code> (a <code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code> with columns <code>id</code>, <code>age_min</code>,
-<code>age_max</code>, and <code>count</code>).</p></dd>
+<code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code> with columns <code>id</code>, <code>age_min</code>, <code>age_max</code>, <code>population</code>,
+and <code>coverage</code>) and <code>target</code> (a <code><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame()</a></code> with columns <code>id</code>, <code>age_min</code>,
+<code>age_max</code>, and <code>population</code>).</p></dd>
 
 
 <dt id="arg-options">options<a class="anchor" aria-label="anchor" href="#arg-options"></a></dt>
@@ -150,11 +153,13 @@ attribute columns that <code>options</code> filters on (e.g. <code>school_type</
     <p>a <code><a href="https://rdrr.io/pkg/data.table/man/data.table.html" class="external-link">data.table::data.table()</a></code> with one row per target <code>id</code> and
 target age band, and columns:</p><ul><li><p><code>id</code>: the target ID.</p></li>
 <li><p><code>age_min</code>, <code>age_max</code>: the target age band <code>[age_min, age_max)</code>.</p></li>
-<li><p><code>population</code>: the target count in that age band.</p></li>
-<li><p><code>count</code>: the source count allocated to the target.</p></li>
+<li><p><code>population</code>: the target population in that age band, as provided.</p></li>
+<li><p><code>allocated_population</code>: the source population allocated to the target.</p></li>
 <li><p><code>coverage</code>: the allocated coverage, or <code>NA</code> where no source allocates
 to the target.</p></li>
-</ul></div>
+<li><p>any other columns of the target demography.</p></li>
+</ul><p><code>id</code> keeps the type it has in the target demography.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
@@ -178,19 +183,19 @@ to the target.</p></li>
 <span class="r-in"><span>  demography <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>    source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>      id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"s1"</span>, <span class="st">"s2"</span><span class="op">)</span>, age_min <span class="op">=</span> <span class="fl">5</span>, age_max <span class="op">=</span> <span class="fl">10</span>,</span></span>
-<span class="r-in"><span>      count <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">60</span><span class="op">)</span>, coverage <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.8</span><span class="op">)</span></span></span>
+<span class="r-in"><span>      population <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">60</span><span class="op">)</span>, coverage <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.8</span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="op">)</span>,</span></span>
 <span class="r-in"><span>    target <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>      id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"c1"</span>, <span class="st">"c2"</span><span class="op">)</span>, age_min <span class="op">=</span> <span class="fl">5</span>, age_max <span class="op">=</span> <span class="fl">10</span>, count <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">150</span><span class="op">)</span></span></span>
+<span class="r-in"><span>      id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"c1"</span>, <span class="st">"c2"</span><span class="op">)</span>, age_min <span class="op">=</span> <span class="fl">5</span>, age_max <span class="op">=</span> <span class="fl">10</span>, population <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">150</span><span class="op">)</span></span></span>
 <span class="r-in"><span>    <span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  options <span class="op">=</span> <span class="fu"><a href="imumap_options.html">imumap_options</a></span><span class="op">(</span>kernel_options <span class="op">=</span> <span class="fu"><a href="kernel_options.html">kernel_options</a></span><span class="op">(</span><span class="st">"uniform"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">cbg_coverage</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        id age_min age_max population count coverage</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    &lt;char&gt;   &lt;num&gt;   &lt;num&gt;      &lt;num&gt; &lt;num&gt;    &lt;num&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1:     c1       5      10        100    40     0.84</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2:     c2       5      10        150    60     0.84</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        id age_min age_max population allocated_population coverage</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    &lt;char&gt;   &lt;num&gt;   &lt;num&gt;      &lt;num&gt;                &lt;num&gt;    &lt;num&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1:     c1       5      10        100                   40     0.84</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2:     c2       5      10        150                   60     0.84</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

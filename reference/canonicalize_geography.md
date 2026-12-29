@@ -83,7 +83,7 @@ The function raises errors for:
   from the current support (single points for source, polygons for
   target). A source feature with several points (`MULTIPOINT`) gets its
   own error: split it into single points with their own IDs, and divide
-  its counts between them.
+  its population between them.
 
 - polygon layers with invalid geometries (e.g. self-intersecting) or
   overlapping polygons (polygons may share boundaries).

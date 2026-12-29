@@ -21,7 +21,7 @@ schools, onto another, such as census block groups:
 3.  [`imumap_options()`](https://accidda.github.io/imuMAP/reference/imumap_options.md)
     sets the allocation rules: distance decay, eligibility and tiers.
 4.  [`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
-    allocates source counts and coverage onto the targets.
+    allocates source populations and coverage onto the targets.
 
 The vignettes walk through the workflow:
 

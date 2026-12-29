@@ -151,7 +151,7 @@ Show source data code
 <span><span class="op">)</span></span>
 <span><span class="va">pred_sum</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_sim</span>, target <span class="op">=</span> <span class="va">target_sim</span>, posterior_size <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Elapsed Time: 0.007 seconds (Generated Quantities)</span></span>
+<span><span class="co">#&gt;  Elapsed Time: 0.016 seconds (Generated Quantities)</span></span>
 <span></span>
 <span><span class="va">schools_sim</span> <span class="op">&lt;-</span> <span class="va">pred_sum</span><span class="op">[</span></span>
 <span>  <span class="va">loc_id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">geo_schools_sim</span><span class="op">$</span><span class="va">id</span> <span class="op">&amp;</span> <span class="va">dose</span> <span class="op">==</span> <span class="fl">1</span>,</span>
@@ -348,15 +348,15 @@ area:</p>
 <span><span class="co"># Kindergarten enrollment per school, from the latest observed cohort</span></span>
 <span><span class="va">school_enrollment</span> <span class="op">&lt;-</span> <span class="fu">imuGAP</span><span class="fu">::</span><span class="va"><a href="https://accidda.github.io/imuGAP/reference/observations_sim.html" class="external-link">observations_sim</a></span><span class="op">[</span></span>
 <span>  <span class="va">cohort</span> <span class="op">==</span> <span class="fl">28</span> <span class="op">&amp;</span> <span class="va">dose</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">age_min</span> <span class="op">==</span> <span class="fl">5</span>,</span>
-<span>  <span class="fu">.</span><span class="op">(</span>id <span class="op">=</span> <span class="va">loc_id</span>, count <span class="op">=</span> <span class="va">sample_n</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span>id <span class="op">=</span> <span class="va">loc_id</span>, population <span class="op">=</span> <span class="va">sample_n</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span><span class="va">schools_k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">schools_sim</span>, <span class="va">school_enrollment</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span><span class="op">[</span></span>
 <span>  ,</span>
-<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">count</span>, <span class="va">coverage</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">coverage</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span><span class="va">zctas_k</span> <span class="op">&lt;-</span> <span class="va">populations_zctas_sim</span><span class="op">[</span></span>
 <span>  <span class="va">age_min</span> <span class="op">==</span> <span class="va">ageband_min</span> <span class="op">&amp;</span> <span class="va">age_max</span> <span class="op">==</span> <span class="va">ageband_max</span>,</span>
-<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, count <span class="op">=</span> <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span></span>
 <span><span class="va">demo</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_demography.html">canonicalize_demography</a></span><span class="op">(</span></span>
@@ -403,14 +403,14 @@ distance decay and allocation options as for the CBG projections.</p>
 <span><span class="va">zcta_modeled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reproject.html">reproject</a></span><span class="op">(</span>geography <span class="op">=</span> <span class="va">geo</span>, demography <span class="op">=</span> <span class="va">demo</span>, options <span class="op">=</span> <span class="va">alloc_options</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">zcta_modeled</span><span class="op">)</span></span>
-<span><span class="co">#&gt;        id age_min age_max population      count  coverage</span></span>
-<span><span class="co">#&gt;    &lt;char&gt;   &lt;int&gt;   &lt;int&gt;      &lt;num&gt;      &lt;num&gt;     &lt;num&gt;</span></span>
-<span><span class="co">#&gt; 1:  28707       5      10         46   6.307958 0.9426958</span></span>
-<span><span class="co">#&gt; 2:  28708       5      10         29  12.548680 0.9500565</span></span>
-<span><span class="co">#&gt; 3:  28712       5      10        824 282.857101 0.9593944</span></span>
-<span><span class="co">#&gt; 4:  28716       5      10        974 339.050472 0.9502561</span></span>
-<span><span class="co">#&gt; 5:  28717       5      10         62   3.281344 0.9577490</span></span>
-<span><span class="co">#&gt; 6:  28718       5      10          0   0.000000        NA</span></span></code></pre></div>
+<span><span class="co">#&gt;        id age_min age_max population allocated_population  coverage</span></span>
+<span><span class="co">#&gt;    &lt;char&gt;   &lt;int&gt;   &lt;int&gt;      &lt;num&gt;                &lt;num&gt;     &lt;num&gt;</span></span>
+<span><span class="co">#&gt; 1:  28707       5      10         46             6.307958 0.9426958</span></span>
+<span><span class="co">#&gt; 2:  28708       5      10         29            12.548680 0.9500565</span></span>
+<span><span class="co">#&gt; 3:  28712       5      10        824           282.857101 0.9593944</span></span>
+<span><span class="co">#&gt; 4:  28716       5      10        974           339.050472 0.9502561</span></span>
+<span><span class="co">#&gt; 5:  28717       5      10         62             3.281344 0.9577490</span></span>
+<span><span class="co">#&gt; 6:  28718       5      10          0             0.000000        NA</span></span></code></pre></div>
 <hr>
 </div>
 <div class="section level2">
@@ -530,7 +530,7 @@ and allocation options, and map both results on one color scale:</p>
 <span><span class="va">geo_cbg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_geography.html">canonicalize_geography</a></span><span class="op">(</span>source <span class="op">=</span> <span class="va">geo_schools_sim</span>, target <span class="op">=</span> <span class="va">geo_cbgs_sim</span><span class="op">)</span></span>
 <span><span class="va">cbgs_k</span> <span class="op">&lt;-</span> <span class="va">populations_cbgs_sim</span><span class="op">[</span></span>
 <span>  <span class="va">age_min</span> <span class="op">&lt;=</span> <span class="fl">5</span> <span class="op">&amp;</span> <span class="va">age_max</span> <span class="op">&gt;</span> <span class="fl">5</span>,</span>
-<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, count <span class="op">=</span> <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span><span class="va">demo_cbg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/canonicalize_demography.html">canonicalize_demography</a></span><span class="op">(</span></span>
 <span>  source <span class="op">=</span> <span class="va">schools_k</span>,</span>

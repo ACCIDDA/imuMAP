@@ -283,7 +283,7 @@ are adequate; we silence that warning here.</p>
 <span></span>
 <span><span class="va">predict_sim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_sim</span>, target <span class="op">=</span> <span class="va">target_sim</span>, posterior_size <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Elapsed Time: 0.006 seconds (Generated Quantities)</span></span></code></pre></div>
+<span><span class="co">#&gt;  Elapsed Time: 0.012 seconds (Generated Quantities)</span></span></code></pre></div>
 <p>From these predictions, we extract the median first-dose coverage
 estimates for children aged 5 to 9 at each school and county:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
@@ -459,15 +459,15 @@ use it as a measure of each school’s relative size:</p>
 <span><span class="co"># simulated observed data to get the enrollment size</span></span>
 <span><span class="va">school_enrollment</span> <span class="op">&lt;-</span> <span class="fu">imuGAP</span><span class="fu">::</span><span class="va"><a href="https://accidda.github.io/imuGAP/reference/observations_sim.html" class="external-link">observations_sim</a></span><span class="op">[</span></span>
 <span>  <span class="va">cohort</span> <span class="op">==</span> <span class="fl">28</span> <span class="op">&amp;</span> <span class="va">dose</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">age_min</span> <span class="op">==</span> <span class="fl">5</span>,</span>
-<span>  <span class="fu">.</span><span class="op">(</span>id <span class="op">=</span> <span class="va">loc_id</span>, count <span class="op">=</span> <span class="va">sample_n</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span>id <span class="op">=</span> <span class="va">loc_id</span>, population <span class="op">=</span> <span class="va">sample_n</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span><span class="va">schools_k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">schools_sim</span>, <span class="va">school_enrollment</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span><span class="op">[</span></span>
 <span>  ,</span>
-<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">count</span>, <span class="va">coverage</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">coverage</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span><span class="va">cbgs_k</span> <span class="op">&lt;-</span> <span class="va">populations_cbgs_sim</span><span class="op">[</span></span>
 <span>  <span class="va">age_min</span> <span class="op">==</span> <span class="va">ageband_min</span> <span class="op">&amp;</span> <span class="va">age_max</span> <span class="op">==</span> <span class="va">ageband_max</span>,</span>
-<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, count <span class="op">=</span> <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
+<span>  <span class="fu">.</span><span class="op">(</span><span class="va">id</span>, <span class="va">population</span>, <span class="va">age_min</span>, <span class="va">age_max</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
 <span></span>
 <span><span class="co"># Canonicalize demographic data against the canonical geography</span></span>
@@ -558,14 +558,14 @@ estimates from <code>imuGAP</code> onto the target CBGs.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">cbg_modeled</span><span class="op">)</span></span>
-<span><span class="co">#&gt;              id age_min age_max population     count  coverage</span></span>
-<span><span class="co">#&gt;          &lt;char&gt;   &lt;int&gt;   &lt;int&gt;      &lt;num&gt;     &lt;num&gt;     &lt;num&gt;</span></span>
-<span><span class="co">#&gt; 1: 370879201011       5      10         57  5.958621 0.9560060</span></span>
-<span><span class="co">#&gt; 2: 370879201012       5      10         26  6.970929 0.9535991</span></span>
-<span><span class="co">#&gt; 3: 370879201013       5      10         16  3.364940 0.9536550</span></span>
-<span><span class="co">#&gt; 4: 370879201014       5      10          0  0.000000        NA</span></span>
-<span><span class="co">#&gt; 5: 370879201021       5      10         19  1.735979 0.9576124</span></span>
-<span><span class="co">#&gt; 6: 370879201022       5      10        146 28.589006 0.9549531</span></span></code></pre></div>
+<span><span class="co">#&gt;              id age_min age_max population allocated_population  coverage</span></span>
+<span><span class="co">#&gt;          &lt;char&gt;   &lt;int&gt;   &lt;int&gt;      &lt;num&gt;                &lt;num&gt;     &lt;num&gt;</span></span>
+<span><span class="co">#&gt; 1: 370879201011       5      10         57             5.958621 0.9560060</span></span>
+<span><span class="co">#&gt; 2: 370879201012       5      10         26             6.970929 0.9535991</span></span>
+<span><span class="co">#&gt; 3: 370879201013       5      10         16             3.364940 0.9536550</span></span>
+<span><span class="co">#&gt; 4: 370879201014       5      10          0             0.000000        NA</span></span>
+<span><span class="co">#&gt; 5: 370879201021       5      10         19             1.735979 0.9576124</span></span>
+<span><span class="co">#&gt; 6: 370879201022       5      10        146            28.589006 0.9549531</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="propagating-full-posterior-uncertainty">Propagating Full Posterior Uncertainty<a class="anchor" aria-label="anchor" href="#propagating-full-posterior-uncertainty"></a>
 </h3>

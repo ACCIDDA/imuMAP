@@ -16,8 +16,8 @@
   [`allocation_tier()`](https://accidda.github.io/imuMAP/reference/allocation_tier.md)
   configure allocation.
 - [`reproject()`](https://accidda.github.io/imuMAP/reference/reproject.md)
-  allocates source counts and coverage onto target geographies, one age
-  band at a time.
+  allocates source populations and coverage onto target geographies, one
+  age band at a time.
 - Added example data for census block groups (`geo_cbgs_sim`,
   `populations_cbgs_sim`), ZIP Code Tabulation Areas (`geo_zctas_sim`,
   `populations_zctas_sim`) and schools (`geo_schools_sim`).
