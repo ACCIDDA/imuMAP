@@ -48,8 +48,12 @@ ERR_ID_TYPE_MISMATCH <- paste(
   "IDs have type '{expected}'"
 )
 ERR_INVALID_DF <- "argument `{arg}` must be a data frame"
-ERR_INVALID_COUNT <- "column 'count' in '{name}' must be numeric and non-negative"
+ERR_INVALID_POPULATION <- "column 'population' in '{name}' must be numeric and non-negative"
 ERR_INVALID_COVERAGE <- "column 'coverage' in '{name}' must be numeric and between 0 and 1"
+ERR_MISSING_COVERAGE <- paste(
+  "column 'coverage' in '{name}' must not have missing values; missing for",
+  "ID(s): {ids:list}"
+)
 ERR_INVALID_AGE_BANDS <- paste(
   "columns 'age_min' and 'age_max' in '{name}' must be numeric, with",
   "'age_min' non-negative and 'age_max' greater than 'age_min'"
@@ -68,14 +72,14 @@ ERR_SOURCE_NOT_COVERING_TARGET <- paste(
   "{target_range}"
 )
 ERR_SOURCE_EXCEEDS_TARGET <- paste(
-  "source counts exceed target counts for age band(s): {groups:list}"
+  "source population exceeds target population for age band(s): {groups:list}"
 )
 
 # Canonicalization: warnings
-MSG_COVERAGE_IN_TARGET <- "column 'coverage' found in '{name}'; it will be ignored"
+MSG_IGNORED_TARGET_COLUMN <- "column '{col}' found in '{name}'; it will be ignored"
 MSG_SPLIT_SOURCE_BANDS <- paste(
   "splitting source age band(s) {groups:list} at the target band boundaries:",
-  "counts are divided in proportion to age span, coverage is kept, and ages",
+  "populations are divided in proportion to age span, coverage is kept, and ages",
   "outside the target age range are dropped"
 )
 ERR_VARYING_COLUMNS <- paste(

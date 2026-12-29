@@ -38,23 +38,7 @@ calc_allocation_weights <- function(
   d <- dist_matrix$matrix
   src_ids <- dist_matrix$source_ids
 
-  # Compute decay weights
-  if (inherits(kernel_options, "imumap_kernel_options")) {
-    w <- apply_kernel(d, kernel_options)
-  } else if (is.list(kernel_options)) {
-    # Heterogeneous kernel list per source type / id
-    w <- matrix(0, nrow = nrow(d), ncol = ncol(d), dimnames = dimnames(d))
-    for (nm in names(kernel_options)) {
-      matching_rows <- which(rownames(d) == nm | grepl(nm, rownames(d)))
-      if (length(matching_rows) > 0) {
-        k_opt <- kernel_options[[nm]]
-        w[matching_rows, ] <- apply_kernel(
-          d[matching_rows, , drop = FALSE],
-          k_opt
-        )
-      }
-    }
-  }
+  w <- kernel_weights(d, kernel_options)
 
   # Scale each target column by its population
   w <- sweep(w, 2, parts$target_population, "*")
@@ -127,4 +111,37 @@ print.imumap_weights <- function(x, ...) {
 #' @export
 dim.imumap_weights <- function(x) {
   dim(x$weights)
+}
+
+#' @title Apply One or Several Distance Kernels
+#'
+#' @description Turns distances into decay weights with a single kernel, or
+#'   with a named list of kernels whose names are regular expressions matched
+#'   against source IDs.
+#'
+#' @param d a numeric source-by-target distance matrix.
+#' @param kernel_options the `kernel_options` element of validated options.
+#'
+#' @return a numeric matrix of weights with the shape of `d`.
+#' @keywords internal
+#' @noRd
+kernel_weights <- function(d, kernel_options) {
+  if (inherits(kernel_options, "imumap_kernel_options")) {
+    w <- apply_kernel(d, kernel_options)
+  } else if (is.list(kernel_options)) {
+    # Heterogeneous kernel list per source type / id
+    w <- matrix(0, nrow = nrow(d), ncol = ncol(d), dimnames = dimnames(d))
+    for (nm in names(kernel_options)) {
+      matching_rows <- which(rownames(d) == nm | grepl(nm, rownames(d)))
+      if (length(matching_rows) > 0) {
+        k_opt <- kernel_options[[nm]]
+        w[matching_rows, ] <- apply_kernel(
+          d[matching_rows, , drop = FALSE],
+          k_opt
+        )
+      }
+    }
+  }
+
+  w
 }

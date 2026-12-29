@@ -3,7 +3,7 @@ test_that("allocate calculates target counts and coverage rates accurately", {
   gd <- make_inputs(
     points_sf(c("s1", "s2"), x = c(0, 0), y = c(0, 10)),
     squares_sf(c("c1", "c2"), cx = c(0, 0), cy = c(0, 10)),
-    src_count = 100,
+    src_pop = 100,
     tgt_pop = 200
   )
 
@@ -16,15 +16,15 @@ test_that("allocate calculates target counts and coverage rates accurately", {
 
   cov_data <- data.frame(
     id = c("s1", "s2"),
-    count = c(100, 100),
+    population = c(100, 100),
     coverage = c(0.9, 0.8)
   )
 
   res <- allocate(cov_data, w)
   expect_s3_class(res, "data.table")
-  expect_named(res, c("id", "count", "coverage"))
+  expect_named(res, c("id", "allocated_population", "coverage"))
   expect_equal(res$id, c("c1", "c2"))
-  expect_equal(res$count, c(100, 100))
+  expect_equal(res$allocated_population, c(100, 100))
   expect_equal(res$coverage, c(0.9, 0.8))
 })
 
@@ -65,11 +65,11 @@ test_that("allocate validates weight object and column names", {
   w <- calc_allocation_weights(gd$geography, gd$demography, imumap_options())
   expect_error(
     allocate(data.frame(id = "s1", coverage = 0.5), w),
-    "expected column 'count' in 'coverage_data'",
+    "expected column 'population' in 'coverage_data'",
     class = "imumap_error"
   )
   expect_error(
-    allocate(data.frame(id = "s1", count = 10), w),
+    allocate(data.frame(id = "s1", population = 10), w),
     "expected column 'coverage' in 'coverage_data'",
     class = "imumap_error"
   )

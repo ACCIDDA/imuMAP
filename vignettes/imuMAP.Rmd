@@ -220,15 +220,15 @@ The demographic tables pair each school's modeled coverage for ages 5 to 9 with 
 # simulated observed data to get the enrollment size
 school_enrollment <- imuGAP::observations_sim[
   cohort == 28 & dose == 2 & age_min == 5,
-  .(id = loc_id, count = sample_n)
+  .(id = loc_id, population = sample_n)
 ]
 schools_k <- merge(schools_sim, school_enrollment, by = "id")[
   ,
-  .(id, count, coverage, age_min, age_max)
+  .(id, population, coverage, age_min, age_max)
 ]
 cbgs_k <- populations_cbgs_sim[
   age_min == ageband_min & age_max == ageband_max,
-  .(id, count = population, age_min, age_max)
+  .(id, population, age_min, age_max)
 ]
 
 # Canonicalize demographic data against the canonical geography

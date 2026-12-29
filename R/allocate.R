@@ -5,7 +5,7 @@
 #'   An internal step of [reproject()].
 #'
 #' @param coverage_data a [data.frame()] of source-level values with column
-#'   `id` (matching `weights` source IDs) and either `count` (source size,
+#'   `id` (matching `weights` source IDs) and either `population` (source size,
 #'   e.g. school enrollment) and `coverage`, or a value column alongside
 #'   `draws_col`. Each `id` should appear once.
 #' @param weights an `imumap_weights` object from `calc_allocation_weights()`
@@ -16,8 +16,8 @@
 #' @return a [data.table::data.table()] of allocated values by target `id`.
 #'   Without `draws_col`, it has columns:
 #'   - `id`: target ID.
-#'   - `count`: the source count allocated to the target.
-#'   - `coverage`: the count-weighted average of the coverage allocated to
+#'   - `allocated_population`: the source population allocated to the target.
+#'   - `coverage`: the population-weighted average of the coverage allocated to
 #'     the target, or `NA` where no source allocates to it.
 #'
 #' @importFrom stats setNames
@@ -69,10 +69,10 @@ allocate <- function(coverage_data, weights, draws_col = NULL) {
     return(res_dt)
   }
 
-  # Standard allocation: spread each source's count over its targets with
-  # the weights, and give each target the count-weighted average of the
+  # Standard allocation: spread each source's population over its targets with
+  # the weights, and give each target the population-weighted average of the
   # coverage it receives
-  for (col in c("count", "coverage")) {
+  for (col in c("population", "coverage")) {
     stop_fmt_if(
       !col %in% names(cov_dt),
       ERR_MISSING_COLUMN,
@@ -81,18 +81,17 @@ allocate <- function(coverage_data, weights, draws_col = NULL) {
     )
   }
 
-  count_vec <- setNames(cov_dt$count, cov_dt$id)[src_ids]
+  pop_vec <- setNames(cov_dt$population, cov_dt$id)[src_ids]
   cov_vec <- setNames(cov_dt$coverage, cov_dt$id)[src_ids]
-  count_vec[is.na(count_vec)] <- 0
-  cov_vec[is.na(cov_vec)] <- 0
+  pop_vec[is.na(pop_vec)] <- 0
 
-  tgt_count <- as.numeric(Matrix::crossprod(w_mat, count_vec))
-  tgt_vax <- as.numeric(Matrix::crossprod(w_mat, cov_vec * count_vec))
-  tgt_cov <- ifelse(tgt_count > 0, tgt_vax / tgt_count, NA_real_)
+  tgt_allocated <- as.numeric(Matrix::crossprod(w_mat, pop_vec))
+  tgt_vax <- as.numeric(Matrix::crossprod(w_mat, cov_vec * pop_vec))
+  tgt_cov <- ifelse(tgt_allocated > 0, tgt_vax / tgt_allocated, NA_real_)
 
   data.table::data.table(
     id = tgt_ids,
-    count = tgt_count,
+    allocated_population = tgt_allocated,
     coverage = tgt_cov
   )
 }

@@ -6,7 +6,7 @@
 #'   against residual capacity). An internal step of [reproject()]; relies on
 #'   the canonical invariants and validated options, which must set `tiers`.
 #'
-#'   Source populations are the source `count` values and target capacities
+#'   Source populations are the source `population` values and target capacities
 #'   the target `population` values in `demography`, each summed over the
 #'   source age groups. Tier `source_filter`s select on the source attribute
 #'   columns of `geography`.
@@ -52,7 +52,7 @@ calc_iterative_weights <- function(
   tgt_ids <- dist_matrix$target_ids
   n_src <- length(src_ids)
   n_tgt <- length(tgt_ids)
-  src_pop_vec <- parts$source_count
+  src_pop_vec <- parts$source_population
   tgt_pop_vec <- parts$target_population
   src_meta <- parts$source
 
