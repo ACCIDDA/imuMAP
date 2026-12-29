@@ -17,9 +17,10 @@ schools, onto another, such as census block groups:
 1. `canonicalize_geography()` checks the source and target `sf` layers.
 1. `canonicalize_demography()` checks the populations by age band for those
    places.
-1. `imumap_options()` sets the allocation rules: distance decay, eligibility
-   and tiers.
-1. `reproject()` allocates source populations and coverage onto the targets.
+1. `allocation_rules()` sets the allocation rules, in order of priority: which
+   source and target pairs each covers, and how distance counts.
+1. `reproject()` allocates source populations and coverage onto the targets,
+   and records where each was placed.
 
 The vignettes walk through the workflow:
 

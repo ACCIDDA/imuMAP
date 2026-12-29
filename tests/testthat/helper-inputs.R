@@ -77,12 +77,6 @@ make_inputs <- function(
   list(geography = geography, demography = demography)
 }
 
-# Internal distance matrix for canonical inputs, as the weights functions
-# build it
-input_distances <- function(inputs, ...) {
-  calc_distance_matrix(inputs$geography$source, inputs$geography$target, ...)
-}
-
 # A target layer with one two-part feature, c1 (squares at (-1, 0) and
 # (-1, 5), with half-widths 1 and sqrt(3), so areas 4 and 12), and one
 # single-polygon feature, c2 (square at (1, 0)); a source at the origin

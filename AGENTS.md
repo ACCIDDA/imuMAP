@@ -86,7 +86,7 @@ vaccination coverage estimates across spatial organizations and scales.
   classes; use single quotes (`'value'`) for user-supplied values, paths, and column names.
 - **Validation Architecture**:
   - Centralize validation at public entry boundaries (e.g. `canonicalize_*()`,
-    `kernel_options()`). Internal helpers rely on those invariants and do not re-validate, set
+    `rule()`). Internal helpers rely on those invariants and do not re-validate, set
     defaults, or call `match.arg()` unless they are dedicated `check_*()` validators.
   - Put defaults for public functions directly in formal signatures so users see them. Avoid
     `NULL` sentinels with hidden fallbacks (`x %||% y %||% default`).

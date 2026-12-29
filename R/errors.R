@@ -5,21 +5,6 @@ ERR_MISSING_COLUMN <- "expected column '{col}' in '{name}'"
 ERR_EMPTY_GEOMETRY <- "spatial layer '{name}' contains empty or NA geometries"
 ERR_DUPLICATE_ID <- "duplicate IDs found in '{name}'"
 ERR_INVALID_CRS <- "spatial layer '{name}' must have a valid CRS"
-ERR_INVALID_KERNEL <- "unknown decay kernel '{kernel}'; must be one of: {valid}"
-ERR_INVALID_KERNEL_OPTIONS <- "argument `{arg}` must be an 'imumap_kernel_options' object"
-ERR_INVALID_KERNEL_PARAM <- paste0(
-  "unknown parameter(s) {bad} for kernel '{kernel}'; ",
-  "valid parameters: {valid}"
-)
-ERR_UNNAMED_KERNEL_PARAM <- "all kernel parameters must be named"
-ERR_INVALID_WEIGHTS <- "argument `{arg}` must be an 'imumap_weights' object"
-ERR_INVALID_ALIGNMENT <- "unknown age alignment method '{method}'"
-ERR_TIER_MISSING_NAME <- "allocation tier must have a non-empty 'name'"
-ERR_INVALID_TIER <- "argument `{arg}` must be an 'imumap_allocation_tier' object"
-ERR_DUPLICATE_TIER_NAME <- "duplicate tier names found: {names}"
-ERR_UNASSIGNED_SOURCES <- "{count} source locations were not assigned to any tier"
-ERR_OVERLAPPING_TIERS <- "source '{id}' was assigned to multiple tiers"
-ERR_SOLVER_UNAVAILABLE <- "package '{pkg}' is required for method '{method}'"
 
 # Canonicalization: spatial
 ERR_MISSING_ID <- "missing (NA) IDs found in '{name}'"
@@ -127,12 +112,6 @@ MSG_FILLED_AGE_MAX <- paste(
 MSG_TRANSFORMED_SOURCE_CRS <- paste(
   "transforming source geometries from CRS '{from}' to the target CRS '{to}'"
 )
-
-# Allocation options and projection
-ERR_INVALID_OPTIONS <- "argument `{arg}` must be an 'imumap_options' object"
-ERR_INVALID_MAX_DISTANCE <- "`max_distance` must be a single non-negative number"
-ERR_INVALID_FLAG <- "`{arg}` must be TRUE or FALSE"
-ERR_NOT_IMPLEMENTED <- "`{fn}()` is not implemented yet"
 
 #' @title Collapse Values into a Short Display List
 #'

@@ -24,9 +24,7 @@ Depends:
     R (>= 4.1.0)
 Imports: 
     data.table,
-    Matrix,
-    sf,
-    transport
+    sf
 Suggests: 
     covr,
     devtools,

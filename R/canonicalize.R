@@ -1091,50 +1091,20 @@ print.imumap_demography <- function(x, ...) {
   invisible(x)
 }
 
-#' @title Split Canonical Inputs into Solver Inputs
+#' @title Split the Target Layer into Polygon Parts
 #'
-#' @description Pairs the canonical source and target layers with per-ID
-#'   population vectors. Relies on the invariants that
-#'   [canonicalize_geography()] and [canonicalize_demography()] guarantee
-#'   and does not re-validate.
-#'
-#'   Populations sum over all age bands in `demography`: source `population` per
-#'   source ID and target `population` per target ID.
+#' @description One target row per polygon part, so each part is allocated to
+#'   by its own centroid, with attributes repeated across the parts of a
+#'   feature.
 #'
 #' @param geography an `imumap_geography` object.
-#' @param demography an `imumap_demography` object canonicalized against
-#'   `geography`.
 #'
 #' @return a list with elements:
 #'   - `source`: the source `sf` layer.
 #'   - `target`: the target `sf` layer, one row per polygon part.
-#'   - `source_population`: a named numeric vector of source populations, aligned to
-#'     `source$id`.
-#'   - `target_population`: a named numeric vector of target populations,
-#'     aligned to the rows of `target` (`0` for targets without a matching
-#'     row).
-#'   - `target_units`, `part_unit`: the target feature IDs, and the feature
-#'     ID of each `target` row.
-#'
-#' @keywords internal
-#' @noRd
-split_inputs <- function(geography, demography) {
-  parts <- split_geography(geography)
-  set_populations(parts, demography)
-}
-
-#' @title Split the Target Layer into Polygon Parts
-#'
-#' @description The geometric half of `split_inputs()`: one target row per
-#'   polygon part, so each part is allocated to by its own centroid, with
-#'   attributes repeated across the parts of a feature. Populations are not
-#'   set; see `set_populations()`.
-#'
-#' @param geography an `imumap_geography` object.
-#'
-#' @return a list with elements `source`, `target`, `target_units`,
-#'   `part_unit` (as for `split_inputs()`) and `part_share`, the share of its
-#'   feature's area held by each part.
+#'   - `target_units`: the target feature IDs.
+#'   - `part_unit`: the feature ID of each `target` row.
+#'   - `part_share`: the share of its feature's area held by each part.
 #'
 #' @keywords internal
 #' @noRd
@@ -1155,87 +1125,4 @@ split_geography <- function(geography) {
     part_unit = part_unit,
     part_share = part_area / as.numeric(unit_area[part_unit])
   )
-}
-
-#' @title Set Populations on Split Geography
-#'
-#' @description The demographic half of `split_inputs()`: sums `population` per ID
-#'   over the rows of `demography`, and divides each target feature's
-#'   population between its parts by area.
-#'
-#' @param parts the list returned by `split_geography()`.
-#' @param demography an `imumap_demography` object canonicalized against the
-#'   geography `parts` came from; it may hold a subset of age bands.
-#'
-#' @return `parts` with `source_population` and `target_population` added, as
-#'   described for `split_inputs()`.
-#'
-#' @keywords internal
-#' @noRd
-#' @autoglobal
-set_populations <- function(parts, demography) {
-  src_pop <- demography$source[, .(n = sum(population, na.rm = TRUE)), by = id]
-  tgt_pop <- demography$target[, .(n = sum(population, na.rm = TRUE)), by = id]
-
-  # look totals up by ID name, whatever the ID type
-  aligned <- function(totals, ids) {
-    ids <- as.character(ids)
-    v <- stats::setNames(totals$n, as.character(totals$id))[ids]
-    v[is.na(v)] <- 0
-    stats::setNames(v, ids)
-  }
-
-  # a feature's population is divided between its parts by area
-  unit_pop <- aligned(tgt_pop, parts$target_units)
-  part_pop <- unname(unit_pop[parts$part_unit] * parts$part_share)
-
-  parts$source_population <- aligned(src_pop, parts$source$id)
-  parts$target_population <- stats::setNames(part_pop, parts$part_unit)
-  parts$part_share <- NULL
-  parts
-}
-
-#' @title Collapse Target Parts to Target Features
-#'
-#' @description Sums values held per target polygon part (the columns of a
-#'   matrix, or the elements of a vector) into one value per target feature,
-#'   in the order of the geography's target. Does not re-validate its input.
-#'
-#' @param x a numeric matrix with one column per part, or a numeric vector
-#'   with one element per part.
-#' @param parts the list returned by `split_inputs()`.
-#'
-#' @return a numeric matrix with one column per target feature, or a numeric
-#'   vector with one element per feature, named by feature ID.
-#' @keywords internal
-#' @noRd
-collapse_parts <- function(x, parts) {
-  idx <- match(parts$part_unit, parts$target_units)
-  if (is.matrix(x)) {
-    out <- t(rowsum(t(x), idx))
-    dimnames(out) <- list(rownames(x), parts$target_units)
-    out
-  } else {
-    stats::setNames(as.vector(rowsum(x, idx)), parts$target_units)
-  }
-}
-
-#' @title Expand Eligibility to Target Parts
-#'
-#' @description A logical eligibility matrix has one column per target
-#'   feature; this repeats each column for the parts of its feature. Any other
-#'   eligibility form is returned unchanged, since rules and predicates see
-#'   the part rows, which carry their feature's attributes.
-#'
-#' @param eligibility the `eligibility` element of validated options.
-#' @param parts the list returned by `split_inputs()`.
-#'
-#' @return `eligibility`, with matrix columns expanded to parts.
-#' @keywords internal
-#' @noRd
-expand_eligibility <- function(eligibility, parts) {
-  if (!is.matrix(eligibility)) {
-    return(eligibility)
-  }
-  eligibility[, match(parts$part_unit, parts$target_units), drop = FALSE]
 }
