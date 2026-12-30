@@ -121,9 +121,9 @@ data(populations_zctas_sim, package = "imuMAP")
 head(populations_zctas_sim)
 ```
 
-The following map shows the source data on the ZCTAs: each ZCTA takes the modeled coverage of its assigned county, and the circles show the modeled coverage at each school. The black lines mark the county boundaries:
+The following map shows the source data on the ZCTAs. Each ZCTA takes the modeled coverage of its assigned county, with school coverage in the circles and black lines marking the county boundaries:
 
-```{r zcta_map_selection, fig.cap = "ZCTAs filled with the modeled coverage of their assigned county, with county boundaries in black and school coverage in the circles.", fold = "Show plotting code"}
+```{r zcta_map_selection, fold = "Show plotting code"}
 # County outlines, dissolved from the CBGs, which nest within counties
 data(geo_cbgs_sim, package = "imuMAP")
 county_shapes <- split(sf::st_geometry(geo_cbgs_sim), geo_cbgs_sim$county)
@@ -152,24 +152,28 @@ scale_cov <- scale_fill_gradientn(
 ggplot() +
   geom_sf(
     data = zcta_county_cov, aes(fill = coverage),
-    color = "white", linewidth = 0.2, alpha = 0.90
+    color = "black", linewidth = 0.2, alpha = 0.90
   ) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
-  # geom_sf(
-  #   data = schools_geom, aes(fill = coverage),
-  #   shape = 21, size = 4, color = "black", stroke = 0.8
-  # ) +
+  geom_sf(
+    data = schools_geom, aes(fill = coverage),
+    shape = 21, size = 4, color = "black", stroke = 0.8
+  ) +
   scale_cov
 ```
 
-Because we kept every ZCTA that has any share of land lying within the three counties, several ZCTAs reach past the county boundaries (black outlines).
+Because we kept every ZCTA that has any share of land lying within the three counties, several ZCTAs reach past the county boundaries.
 
 Read the ZCTA results with this overhang in mind. Each ZCTA population counts every child in the ZCTA, including children who live outside the three counties, while the source data only includes schools inside them. Some ZCTAs lie mostly outside, so their projected coverage and numbers of unvaccinated children describe many children whom these schools may not serve. For the same reason, the ZCTAs hold more children in total than the CBGs, and the two sets of results do not describe the same population.
 
-The following map compares the spatial reach of the two target geographies. The CBGs nest within the counties and stop at their boundaries, while the ZCTAs are larger and several extend well past them:
+The following map provides a visual comparison of the spatial reach of the two target geographies. The CBGs nest within the counties and stop at their boundaries, while the ZCTAs are larger and several extend well past county boundaries:
 
-```{r zcta_map_reach, fig.cap = "Boundaries of the CBGs (orange, solid) and ZCTAs (blue, dashed), with county boundaries in black.", fold = "Show plotting code"}
+```{r zcta_map_reach, fold = "Show plotting code"}
 ggplot() +
+  geom_sf(
+    data = counties_sf, aes(colour = "County", linetype = "County"),
+    fill = NA, linewidth = 1.5, key_glyph = "path"
+  ) +
   geom_sf(
     data = geo_cbgs_sim, aes(colour = "CBG", linetype = "CBG"),
     fill = NA, linewidth = 0.3, key_glyph = "path"
@@ -178,13 +182,13 @@ ggplot() +
     data = geo_zctas_sim, aes(colour = "ZCTA", linetype = "ZCTA"),
     fill = NA, linewidth = 0.6, key_glyph = "path"
   ) +
-  geom_sf(
-    data = counties_sf, aes(colour = "County", linetype = "County"),
-    fill = NA, linewidth = 0.8, key_glyph = "path"
-  ) +
   scale_colour_manual(
     name = "Boundary",
-    values = c(CBG = "#e08214", ZCTA = "#2166ac", County = "black"),
+    values = c(
+      CBG = "#e08214",
+      ZCTA = "#2166ac",
+      County = scales::alpha("black", 0.5)
+    ),
     breaks = c("County", "ZCTA", "CBG")
   ) +
   scale_linetype_manual(
@@ -265,9 +269,9 @@ head(zcta_modeled)
 
 ### Coverage by ZCTA
 
-The following map shows projected kindergarten coverage by ZCTA, with school coverage in the circles.
+We merge the projected coverage estimates onto the target ZCTAs to visualize the distribution of vaccine coverage. As before, the source school coverage is depicted using filled circles.
 
-```{r zcta_map_coverage, fig.cap = "Projected kindergarten coverage by ZCTA, with school coverage in the circles.", fold = "Show plotting code"}
+```{r zcta_map_coverage, fold = "Show plotting code"}
 zcta_map <- merge(geo_zctas_sim, zcta_modeled, by = "id")
 
 # Rescale to include the projected ZCTA coverage, mirrored around 95% as above
@@ -284,7 +288,7 @@ scale_cov <- scale_fill_gradientn(
 )
 
 ggplot() +
-  geom_sf(data = zcta_map, aes(fill = coverage), color = "white", linewidth = 0.2) +
+  geom_sf(data = zcta_map, aes(fill = coverage), color = "black", linewidth = 0.2) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
   geom_sf(
     data = schools_geom, aes(fill = coverage),
@@ -295,9 +299,9 @@ ggplot() +
 
 ### Unvaccinated children by ZCTA
 
-The following map provides an alternative representation of the results, showing the projected number of unvaccinated kindergarten-age children in each ZCTA with school coverage depicted by the circles:
+We use these projected coverage values to obtain estimates of the numbers of unvaccinated kindergarten-age children in each ZCTA and visualize them on a map as shown below:
 
-```{r zcta_map_unvaccinated, fig.cap = "Projected number of unvaccinated kindergarten-age children by ZCTA, with school coverage in the circles.", fold = "Show plotting code"}
+```{r zcta_map_unvaccinated, fold = "Show plotting code"}
 zcta_kids <- zcta_modeled[, .(id, unvaccinated = population * (1 - coverage))]
 zcta_map <- merge(geo_zctas_sim, zcta_kids, by = "id")
 
@@ -330,11 +334,11 @@ ggplot() +
   theme(legend.box = "horizontal")
 ```
 
-Both these maps reveal spatial variation in immunity across residential areas that were previously obscured when viewing discrete school facilities in isolation.
+As with the projected CBG coverage, both these maps reveal spatial variation in immunity that were previously hidden when only viewing school level coverage.
 
 ### Coverage Distribution Summary
 
-We can also compare the empirical distribution of coverage across ZCTAs with the distribution at the originating school facilities:
+We can compare the empirical distribution of coverage across ZCTAs with the distribution at the originating school facilities:
 
 ```{r distribution_comparison}
 # Summary statistics
@@ -346,7 +350,7 @@ summary(zcta_modeled$coverage)
 
 ## 6. Comparing Census Block Groups (CBGs) and ZCTAs projections
 
-We project the same school coverage onto the CBGs from the [main vignette](imuMAP.html), using the same eligibility rules and allocation options, and map both results on one color scale:
+We also project the same school coverage onto the CBGs from the [main vignette](imuMAP.html), using the same eligibility rules and allocation options, and provide a visual comparison of the ZCTA and CBG coverage estimates:
 
 ```{r zcta_cbg_reproject}
 data(populations_cbgs_sim, package = "imuMAP")
@@ -399,7 +403,7 @@ ggplot() +
   ) +
   geom_sf(
     data = compare_map[compare_map$target == "ZCTAs", ],
-    aes(fill = coverage), color = "white", linewidth = 0.2, alpha = 0.90
+    aes(fill = coverage), color = "black", linewidth = 0.2, alpha = 0.90
   ) +
   geom_sf(data = counties_sf, fill = NA, color = "black", linewidth = 0.4) +
   geom_sf(
@@ -407,7 +411,8 @@ ggplot() +
     shape = 21, size = 4, color = "black", stroke = 0.8
   ) +
   facet_wrap(~target, ncol = 1) +
-  scale_compare
+  scale_compare +
+  theme(strip.text = element_blank())
 ```
 
 The following summary compares the spread of projected coverage at the two scales:
