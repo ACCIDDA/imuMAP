@@ -41,8 +41,8 @@ test_that("a boundary cuts a target and divides its population by area", {
   quarter <- strip(-2.5, -0.5)
 
   res <- run_within(quarter, source = 25)
-  expect_equal(res$targets$allocated_population, 25)
-  expect_equal(res$targets$population, 100)
+  expect_equal(res$estimate$allocated_population, 25)
+  expect_equal(res$estimate$population, 100)
   # measured to the piece's centroid, x = -0.75
   expect_equal(res$flows$distance, 0.75)
 
@@ -75,7 +75,7 @@ test_that("a boundary may give each source its own polygons", {
   zones$source.id <- "s1"
   res <- run_within(zones, source = 50)
 
-  expect_equal(res$targets$allocated_population, 50)
+  expect_equal(res$estimate$allocated_population, 50)
 })
 
 test_that("a covered source must have a polygon", {

@@ -28,7 +28,7 @@ edge_demography <- function() {
 even <- allocation_rules(rule(kernel = uniform()))
 
 test_that("reproject allocates counts and coverage by target population", {
-  res <- reproject(edge_geography(), edge_demography(), even)$targets
+  res <- reproject(edge_geography(), edge_demography(), even)$estimate
 
   expect_s3_class(res, "data.table")
   expect_named(
@@ -77,7 +77,7 @@ test_that("reproject returns one row per target and source age band", {
       population = c(100, 300, 50, 50)
     )
   )
-  res <- reproject(edge_geography(), dem, even)$targets
+  res <- reproject(edge_geography(), dem, even)$estimate
 
   expect_equal(nrow(res), 4)
   expect_equal(res$age_min, c(5, 5, 6, 6))
@@ -106,7 +106,7 @@ test_that("reproject allocates on the target bands after aligning the source", {
     )
   )
   res <- suppressWarnings(suppressMessages(
-    reproject(edge_geography(), dem, even)$targets
+    reproject(edge_geography(), dem, even)$estimate
   ))
 
   expect_equal(nrow(res), 2)
@@ -140,7 +140,7 @@ test_that("reproject weights targets by their population in each age band", {
       population = c(100, 300, 300, 100)
     )
   )
-  res <- reproject(edge_geography(), dem, even)$targets
+  res <- reproject(edge_geography(), dem, even)$estimate
 
   expect_equal(res[age_min == 5]$allocated_population, c(25, 75))
   expect_equal(res[age_min == 6]$allocated_population, c(75, 25))
@@ -169,7 +169,7 @@ test_that("reproject mixes coverage from several sources by population", {
     )
   )
   opts <- allocation_rules(rule(kernel = uniform(max_distance = 1)))
-  res <- reproject(geo, dem, opts)$targets
+  res <- reproject(geo, dem, opts)$estimate
 
   expect_equal(res$allocated_population, c(100, 400))
   expect_equal(res$coverage, c(0.9, (0.8 * 100 + 0.4 * 300) / 400))
@@ -196,7 +196,7 @@ test_that("reproject gives NA coverage to targets no source reaches", {
     )
   )
   opts <- allocation_rules(rule(kernel = uniform(max_distance = 1)))
-  res <- reproject(geo, dem, opts)$targets
+  res <- reproject(geo, dem, opts)$estimate
 
   expect_equal(res$allocated_population, c(100, 0))
   expect_equal(res$coverage, c(0.9, NA))
@@ -231,7 +231,7 @@ test_that("reproject places each rule's sources in turn", {
     rule(source.school_type == "Public"),
     rule(source.school_type == "Private")
   )
-  res <- reproject(geo, dem, opts)$targets
+  res <- reproject(geo, dem, opts)$estimate
 
   expect_named(
     res,
@@ -257,7 +257,7 @@ test_that("reproject rechecks an imumap_demography against the geography", {
   # extra target IDs are dropped with the canonicalize_demography() message
   g_small <- canonicalize_geography(geo$source, geo$target[1, ])
   expect_message(
-    res <- reproject(g_small, d, even)$targets,
+    res <- reproject(g_small, d, even)$estimate,
     "dropping rows for 1 ID\\(s\\) in 'target' that are not in the geography: 'c2'",
     class = "imumap_message"
   )
@@ -316,7 +316,7 @@ test_that("reproject keeps the target's ID type and other columns", {
   dem$target$id <- c(8L, 7L)
   dem$target$label <- c("eight", "seven")
 
-  res <- reproject(geo, dem, even)$targets
+  res <- reproject(geo, dem, even)$estimate
 
   expect_identical(res$id, c(7L, 8L))
   expect_equal(res$label, c("seven", "eight"))
@@ -328,7 +328,7 @@ test_that("reproject ignores an allocated_population column in the target", {
   dem$target$allocated_population <- 1
 
   expect_warning(
-    res <- reproject(edge_geography(), dem, even)$targets,
+    res <- reproject(edge_geography(), dem, even)$estimate,
     "column 'allocated_population' found in 'target'",
     class = "imumap_warning"
   )

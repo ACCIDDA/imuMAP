@@ -54,11 +54,11 @@ test_that("a filter may name one source and one target", {
 
 test_that("a filter may compare source and target columns and use variables", {
   res <- run(rule(source.county == target.cnty, uniform()))
-  expect_equal(res$targets$allocated_population, c(40, 60))
+  expect_equal(res$estimate$allocated_population, c(40, 60))
 
   wanted <- "c1"
   res <- run(rule(target.id %in% wanted, uniform()))
-  expect_equal(res$targets$allocated_population, c(100, 0))
+  expect_equal(res$estimate$allocated_population, c(100, 0))
 })
 
 test_that("flows conserve each source's population and explain the targets", {
@@ -69,8 +69,8 @@ test_that("flows conserve each source's population and explain the targets", {
     res$flows[, sum(allocated_population), by = source_id]$V1,
     c(40, 60)
   )
-  expect_equal(res$targets$allocated_population, c(50, 50))
-  expect_equal(res$targets$coverage, rep((40 * 0.9 + 60 * 0.5) / 100, 2))
+  expect_equal(res$estimate$allocated_population, c(50, 50))
+  expect_equal(res$estimate$coverage, rep((40 * 0.9 + 60 * 0.5) / 100, 2))
   expect_output(print(res), "<imumap_allocation>")
 })
 
@@ -85,8 +85,8 @@ test_that("results do not depend on the order of locations", {
   res <- run(rule())
 
   expect_equal(
-    flipped$targets[order(id)]$allocated_population,
-    res$targets[order(id)]$allocated_population
+    flipped$estimate[order(id)]$allocated_population,
+    res$estimate[order(id)]$allocated_population
   )
 })
 

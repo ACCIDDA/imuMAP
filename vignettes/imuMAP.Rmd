@@ -53,7 +53,7 @@ The second step is also optional, though we expect you will want to provide some
 
 ### Re-Projection
 
-Given the input, output, and allocation specifications, `reproject()` will calculate connections between the source and target arrangements, subject to the allocation constraints, then compute the coverage result for the target population arrangement. If you imagine the setup as source geography $\times$ demography $\times$ coverage equals target geography $\times$ demography $\times$ coverage, `reproject()` takes in all of the elements except target coverage, uses them to solve for that missing coverage, and then returns the target demography with `allocated_population` and coverage values attached (`targets`), along with the record of who was placed where (`flows`). A target that no source reaches gets `NA` coverage, which is deliberately distinct from 0 coverage: `NA` means there is no information, while 0 means that no one is vaccinated.
+Given the input, output, and allocation specifications, `reproject()` will calculate connections between the source and target arrangements, subject to the allocation constraints, then compute the coverage result for the target population arrangement. If you imagine the setup as source geography $\times$ demography $\times$ coverage equals target geography $\times$ demography $\times$ coverage, `reproject()` takes in all of the elements except target coverage, uses them to solve for that missing coverage, and then returns the target demography with `allocated_population` and coverage values attached (`estimate`), along with the record of who was placed where (`flows`). A target that no source reaches gets `NA` coverage, which is deliberately distinct from 0 coverage: `NA` means there is no information, while 0 means that no one is vaccinated.
 
 ---
 
@@ -288,7 +288,7 @@ allocation <- reproject(
   demography = demo,
   rules      = school_rules
 )
-cbg_modeled <- allocation$targets
+cbg_modeled <- allocation$estimate
 
 head(cbg_modeled)
 ```

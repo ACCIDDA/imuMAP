@@ -251,7 +251,7 @@ school_rules <- allocation_rules(
 We project the modeled school coverage onto the ZCTAs.
 
 ```{r zcta_reproject}
-zcta_modeled <- reproject(geography = geo, demography = demo, rules = school_rules)$targets
+zcta_modeled <- reproject(geography = geo, demography = demo, rules = school_rules)$estimate
 
 head(zcta_modeled)
 ```
@@ -362,7 +362,7 @@ cbg_modeled <- reproject(
   geography = geo_cbg,
   demography = demo_cbg,
   rules = school_rules
-)$targets
+)$estimate
 ```
 
 ```{r zcta_cbg_compare, fig.height = 9, fig.cap = "Projected kindergarten coverage by census block group (top) and ZCTA (bottom), with school coverage in the circles.", fold = "Show plotting code"}

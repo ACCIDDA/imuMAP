@@ -42,7 +42,7 @@ MSG_RULE_NO_PAIRS <- "rule(s) {rules} match no source-target pairs"
 #'   names sources that do not exist.
 #'
 #' @return an `imumap_allocation` object, a list with elements:
-#'   - `targets`: a [data.table::data.table()] with one row per target and age
+#'   - `estimate`: a [data.table::data.table()] with one row per target and age
 #'     band: `id`, `age_min`, `age_max`, `population` (as provided),
 #'     `allocated_population`, `coverage` (`NA` where no source allocates to
 #'     the target), and any other columns of the target demography.
@@ -80,7 +80,7 @@ MSG_RULE_NO_PAIRS <- "rule(s) {rules} match no source-target pairs"
 #'   ),
 #'   rules = allocation_rules(rule(kernel = uniform()))
 #' )
-#' res$targets
+#' res$estimate
 #' res$flows
 #'
 #' @autoglobal
@@ -230,7 +230,7 @@ reproject <- function(
   warn_fmt_if(!all(matched_any), MSG_RULE_NO_PAIRS, rules = which(!matched_any))
 
   flows <- list()
-  targets <- list()
+  estimates <- list()
   leftover <- list()
   for (b in seq_along(setup)) {
     band <- setup[[b]]
@@ -275,7 +275,7 @@ reproject <- function(
         population = placed$remaining[left]
       ))
     )
-    targets <- c(targets, list(band_flows$targets))
+    estimates <- c(estimates, list(band_flows$estimate))
   }
   flows <- data.table::rbindlist(flows)
   leftover <- data.table::rbindlist(leftover)
@@ -295,7 +295,7 @@ reproject <- function(
   )
 
   structure(
-    list(targets = data.table::rbindlist(targets), flows = flows),
+    list(estimate = data.table::rbindlist(estimates), flows = flows),
     class = "imumap_allocation"
   )
 }
@@ -310,7 +310,7 @@ reproject <- function(
 #' @param pieces the list returned by `cut_targets()`.
 #' @param distance numeric source-by-piece distance matrix.
 #'
-#' @return a list with elements `flows` and `targets`, as described for
+#' @return a list with elements `flows` and `estimate`, as described for
 #'   [reproject()].
 #'
 #' @keywords internal
@@ -364,7 +364,7 @@ summarize_flows <- function(placed, band, pieces, distance) {
       "coverage"
     )
   )
-  list(flows = flows, targets = target)
+  list(flows = flows, estimate = target)
 }
 
 #' @title Print an Allocation
@@ -384,10 +384,10 @@ print.imumap_allocation <- function(x, ..., n = 3) {
     "<imumap_allocation>\n",
     "Allocated population: ",
     format(sum(x$flows$allocated_population)),
-    "\n\nTargets:\n",
+    "\n\nEstimate:\n",
     sep = ""
   )
-  print(utils::head(x$targets, n))
+  print(utils::head(x$estimate, n))
   cat("\nFlows:\n")
   print(utils::head(x$flows, n))
   invisible(x)
