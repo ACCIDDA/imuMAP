@@ -34,7 +34,7 @@ This guide walks through an end-to-end re-projection, from school-based, grade-l
 `imuMAP` transforms coverage estimates from the places and populations they were measured or estimated for, such as schools, onto desired targets, such as census block groups. In the typical `imuMAP` workflow, you describe both sets of places and population breakdowns in them, `imuMAP` verifies those fit together, and you can optionally provide other constraints on how to allocate from one onto the other. You can think of the `imuMAP` workflow as a few distinct stages:
 
  1. data transformation: `canonicalize_geography()`, and then `canonicalize_demography()`
- 2. setting up allocation model: `imumap_options()`
+ 2. setting up allocation model: `allocation_rules()`
  3. and finally calculating the coverage values for the target: `reproject()`
 
 ```{r workflow_diagram, echo = FALSE, out.width = "100%", fig.align = "center", fig.cap = "imuMAP spatial allocation pipeline architecture."}
@@ -49,11 +49,11 @@ The source and target must be compatible ways to represent the same notional pop
 
 ### Allocation Rules
 
-The second step is also optional, though we expect you will want to provide some allocation rules via `imumap_options()`. By default, `reproject()` weights each target by its population and by its distance from the source (a gravity kernel), with no eligibility limits. The allocation rules let you set constraints, like school district boundaries or straight-line distance weighting, to govern allocation from the source to the target.
+The second step is also optional, though we expect you will want to provide some allocation rules via `allocation_rules()`. Each `rule()` pairs a filter, saying which source and target pairs it covers, with a kernel, saying how strongly distance counts. `reproject()` applies the rules in order: each places as much of the source population as it can into the room left in the targets, before the next rule starts. By default, a single rule covers every pair with a gravity kernel.
 
 ### Re-Projection
 
-Given the input, output, and allocation specifications, `reproject()` will calculate connections between the source and target arrangements, subject to the allocation constraints, then compute the coverage result for the target population arrangement. If you imagine the setup as source geography $\times$ demography $\times$ coverage equals target geography $\times$ demography $\times$ coverage, `reproject()` takes in all of the elements except target coverage, uses them to solve for that missing coverage, and then emits the target demography object with coverage values attached (now mirroring the input source demography object). A target that no source reaches gets `NA` coverage, which is deliberately distinct from 0 coverage: `NA` means there is no information, while 0 means that no one is vaccinated.
+Given the input, output, and allocation specifications, `reproject()` will calculate connections between the source and target arrangements, subject to the allocation constraints, then compute the coverage result for the target population arrangement. If you imagine the setup as source geography $\times$ demography $\times$ coverage equals target geography $\times$ demography $\times$ coverage, `reproject()` takes in all of the elements except target coverage, uses them to solve for that missing coverage, and then returns the target demography with `allocated_population` and coverage values attached (`estimate`), along with the record of who was placed where (`flows`). A target that no source reaches gets `NA` coverage, which is deliberately distinct from 0 coverage: `NA` means there is no information, while 0 means that no one is vaccinated.
 
 ---
 
@@ -242,61 +242,61 @@ demo
 
 ---
 
-## 3. Institutional Eligibility
+## 3. Allocation Rules
 
-Schools draw students under different constraints depending on their type. You can express these constraints as eligibility rules:
+Schools draw students under different constraints depending on their type, which you can express as rules:
 
-1. **Public schools**: Students are typically constrained to reside within the school's local school district / home county (`match_cols = "county"`).
-2. **Private and Charter schools**: Students can attend from across county boundaries up to a maximum commuting threshold (e.g., 40 km).
+1. **Public schools**: students typically live in the school's home county.
+2. **Private and Charter schools**: students can attend from across county boundaries, up to a maximum distance (here, 40 km).
 
-```{r eligibility_rules}
-# Rule 1: Public schools restricted to CBGs within the same county
-rule_pub <- eligibility_rule(
-  source_filter = list(school_type = "Public"),
-  match_cols    = "county"
+Both rules use a gravity kernel, which weights each census block group by $1 / \max(d, d_{\min})^{\beta}$ and by the room it has left, where $d$ is the straight-line distance from the school to the block group's centroid. We set $\beta = 1$ and $d_{\min}$ to 5 km: a steeper decay asks more of the block groups next to a school than they can hold, which `reproject()` reports as an error.
+
+```{r allocation_rules}
+school_rules <- allocation_rules(
+  rule(
+    source.school_type == "Public" & source.county == target.county,
+    gravity(beta = 1, min_dist = 5000)
+  ),
+  rule(
+    source.school_type %in% c("Private", "Charter"),
+    gravity(beta = 1, min_dist = 5000, max_distance = 40000)
+  )
 )
 
-# Rule 2: Private and charter schools draw within a 40 km regional radius
-rule_priv <- eligibility_rule(
-  source_filter = list(school_type = c("Private", "Charter")),
-  max_distance  = 40000
-)
+school_rules
+```
+
+The order sets priority: public schools fill block groups first, and private and charter schools then use the room left. A target's population is a hard limit, and `reproject()` also stops with an error if anyone is left unplaced after the last rule.
+
+Kernels can also limit sources to an area such as a school district, given as `sf` polygons. When a boundary cuts through a target, `reproject()` divides that target's population between the pieces by area:
+
+```{r boundary_rule, eval = FALSE}
+# `zones` holds each school's polygon, with the school's ID in `source.id`
+allocation_rules(rule(kernel = gravity(boundary = zones)))
 ```
 
 ---
 
-## 4. Distance Decay and Allocation Rules
-
-We model the probability that a child in a census block group attends a given school with a distance-decay kernel weighted by the destination CBG's population. `reproject()` measures the distance from each school to each CBG centroid, in the metric CRS that `canonicalize_geography()` harmonized, and gives no weight to any pair the eligibility rules exclude.
-
-Here, we define a gravity/power decay kernel ($w_{ij} \propto d_{ij}^{-\beta}$) and collect it with the eligibility rules in `imumap_options()`:
-
-```{r allocation_options}
-alloc_options <- imumap_options(
-  kernel_options = kernel_options(kernel = "power", params = list(power = 2.0)),
-  eligibility = eligibility_rules(rule_pub, rule_priv)
-)
-
-alloc_options
-```
-
-`reproject()` normalizes each school's weights to sum to 1.0, which keeps total student enrollment conserved when it allocates across CBGs.
-
----
-
-## 5. Distributing Coverage from Schools to Census Block Groups
+## 4. Distributing Coverage from Schools to Census Block Groups
 
 With the inputs and allocation rules in place, we project coverage estimates from `imuGAP` onto the target CBGs.
 
 ```{r allocate_model_summary}
 # Re-project modeled coverage onto census block groups
-cbg_modeled <- reproject(
+allocation <- reproject(
   geography  = geo,
   demography = demo,
-  options    = alloc_options
+  rules      = school_rules
 )
+cbg_modeled <- allocation$estimate
 
 head(cbg_modeled)
+```
+
+The `flows` table records the allocation itself, with the rule and distance behind each placement:
+
+```{r allocation_flows}
+head(allocation$flows)
 ```
 
 ### Propagating Full Posterior Uncertainty
@@ -305,7 +305,7 @@ head(cbg_modeled)
 
 ---
 
-## 6. Geospatial Mapping & Visual Summaries
+## 5. Geospatial Mapping & Visual Summaries
 
 We merge the re-projected coverage estimates back onto the target census block group polygons so we can visualize the continuous spatial distribution of vaccine coverage:
 
@@ -432,6 +432,6 @@ The resulting maps reveal spatial variation in immunity across residential areas
 This workflow shows how `imuMAP`:
 
 1. **Ingests and canonicalizes** spatial layers (`geo_schools_sim`, `geo_cbgs_sim`) and demographic distributions (`populations_cbgs_sim`).
-2. **Builds reusable distance and eligibility matrices** that account for school district boundaries and catchment areas.
-3. **Applies distance-decay kernels** with population weighting to construct normalized spatial allocation matrices.
+2. **Applies ordered allocation rules**, each pairing a filter with a distance kernel.
+3. **Records every flow** from a source to a target, without exceeding any target's population.
 4. **Distributes `imuGAP` coverage estimates** from point-level reporting facilities into continuous census block group geographies.

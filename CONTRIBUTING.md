@@ -226,14 +226,14 @@ conventions: index demos in `demo/00Index`, guard `Suggests`-only packages with
 ## Validation Architecture, Defaults, and Type Safety
 
 - **Boundary validation**: Validate inputs at public entry points (e.g.
-  `canonicalize_spatial()`, `canonicalize_demographics()`, `kernel_options()`). Internal helpers
+  `canonicalize_spatial()`, `canonicalize_demographics()`, `rule()`). Internal helpers
   rely on those invariants and do not re-validate, set defaults, or call `match.arg()`, unless
   they are dedicated `check_*()` validators.
 - **Explicit defaults**: Put defaults for user-facing functions in formal signatures, where
   documentation, autocomplete, and `args()` show them. Avoid `NULL` defaults that hide the real
   default behind fallback chains such as `x %||% y %||% "default"`.
 - **Type-based validation**: Favor classes (e.g. `imumap_dist_matrix`,
-  `imumap_kernel_options`, `imumap_demographics`) over loose lists. Constructors guarantee that
+  `imumap_kernel`, `imumap_demographics`) over loose lists. Constructors guarantee that
   required fields are present and typed, so internal code needs no defensive `%||%`.
 
 ---

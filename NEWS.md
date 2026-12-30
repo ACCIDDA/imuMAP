@@ -5,8 +5,8 @@
   them in a shared CRS.
 * `canonicalize_demography()` checks source and target populations by age band,
   and aligns the source bands to the target bands.
-* `imumap_options()`, `kernel_options()`, `eligibility_rule()`,
-  `eligibility_rules()` and `allocation_tier()` configure allocation.
+* `allocation_rules()` and `rule()` configure allocation, with the `gravity()`,
+  `uniform()` and `exponential()` kernels.
 * `reproject()` allocates source populations and coverage onto target geographies,
   one age band at a time.
 * Added example data for census block groups (`geo_cbgs_sim`,

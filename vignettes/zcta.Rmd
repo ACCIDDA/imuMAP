@@ -227,18 +227,20 @@ demo
 
 ---
 
-## 3. Institutional Eligibility
+## 3. Allocation Rules
 
-We use the exact same eligibility rules as for the CBG projections ([main vignette](imuMAP.html)). Public schools draw only from ZCTAs assigned to their own county and private and charter schools draw from ZCTAs within 40 km.
+We use the same rules as for the CBG projections ([main vignette](imuMAP.html)). Public schools draw only from ZCTAs assigned to their own county, and private and charter schools then draw from ZCTAs within 40 km.
 
-```{r eligibility_rules}
-rule_pub <- eligibility_rule(
-  source_filter = list(school_type = "Public"),
-  match_cols    = "county"
-)
-rule_priv <- eligibility_rule(
-  source_filter = list(school_type = c("Private", "Charter")),
-  max_distance  = 40000
+```{r allocation_rules}
+school_rules <- allocation_rules(
+  rule(
+    source.school_type == "Public" & source.county == target.county,
+    gravity(beta = 1, min_dist = 5000)
+  ),
+  rule(
+    source.school_type %in% c("Private", "Charter"),
+    gravity(beta = 1, min_dist = 5000, max_distance = 40000)
+  )
 )
 ```
 
@@ -246,15 +248,10 @@ rule_priv <- eligibility_rule(
 
 ## 4. Coverage Projection
 
-We project the modeled school coverage onto the ZCTAs, using the same distance decay and allocation options as for the CBG projections.
+We project the modeled school coverage onto the ZCTAs.
 
 ```{r zcta_reproject}
-alloc_options <- imumap_options(
-  kernel_options = kernel_options(kernel = "power", params = list(power = 2.0)),
-  eligibility = eligibility_rules(rule_pub, rule_priv)
-)
-
-zcta_modeled <- reproject(geography = geo, demography = demo, options = alloc_options)
+zcta_modeled <- reproject(geography = geo, demography = demo, rules = school_rules)$estimate
 
 head(zcta_modeled)
 ```
@@ -346,7 +343,7 @@ summary(zcta_modeled$coverage)
 
 ## 6. Comparing Census Block Groups (CBGs) and ZCTAs projections
 
-We project the same school coverage onto the CBGs from the [main vignette](imuMAP.html), using the same eligibility rules and allocation options, and map both results on one color scale:
+We project the same school coverage onto the CBGs from the [main vignette](imuMAP.html), using the same rules, and map both results on one color scale:
 
 ```{r zcta_cbg_reproject}
 data(populations_cbgs_sim, package = "imuMAP")
@@ -364,8 +361,8 @@ demo_cbg <- canonicalize_demography(
 cbg_modeled <- reproject(
   geography = geo_cbg,
   demography = demo_cbg,
-  options = alloc_options
-)
+  rules = school_rules
+)$estimate
 ```
 
 ```{r zcta_cbg_compare, fig.height = 9, fig.cap = "Projected kindergarten coverage by census block group (top) and ZCTA (bottom), with school coverage in the circles.", fold = "Show plotting code"}
